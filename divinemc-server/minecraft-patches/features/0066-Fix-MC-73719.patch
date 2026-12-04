@@ -5,10 +5,10 @@ Subject: [PATCH] Fix MC-73719
 
 
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index 42f9b2fe9c97dfed617851ba3c56f284b453fbc7..24bebe12a0b5deaa9244fb14b61ee71b4df31a02 100644
+index 75d260b0ad78a6596032dc91c707073375c04511..37ee0d5b614285a3031c426f45db01947dd05ef6 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
-@@ -176,6 +176,25 @@ public class ServerEntity {
+@@ -179,6 +179,25 @@ public class ServerEntity {
                  PositionPath position = this.interpolationTracker.getPositionPath(currentPosition);
                  this.interpolationTracker.clear();
                  MovementPacket<ClientGamePacketListener> packet;
@@ -34,7 +34,7 @@ index 42f9b2fe9c97dfed617851ba3c56f284b453fbc7..24bebe12a0b5deaa9244fb14b61ee71b
                  if (this.entity instanceof AbstractArrow) {
                      packet = this.createMovePacket(position, yRotn, xRotn, true, true);
                  } else {
-@@ -413,6 +432,21 @@ public class ServerEntity {
+@@ -470,6 +489,21 @@ public class ServerEntity {
          }
      }
  

@@ -90,10 +90,10 @@ index fff7a796a61542213bdaa417d44e25cd05f7e774..24a533b12437b8c85bb1e6522f337093
          return this.byChunk.get(CoordinateUtils.getChunkKey(pos));
      }
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 5564c31d273b43b0d064105ed877cb592066a6ec..8d96d76f60ad7ef69243af856a67d3e668ca75cf 100644
+index dcfaff35f239558440d996181a81026b17da1552..0cf385f2a4bb7bea243c8023d8189632cb1003d3 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -334,6 +334,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -335,6 +335,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      public static final long SERVER_INIT = System.nanoTime(); // Paper - Lag compensation
      public boolean lagging = false; // Purpur - Lagging threshold
      protected boolean upnp = false; // Purpur - UPnP Port Forwarding

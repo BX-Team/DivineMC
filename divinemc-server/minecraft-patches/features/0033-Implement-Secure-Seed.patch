@@ -76,10 +76,10 @@ index ef53d4d17222a882dd3d33575096c864a0a00a06..38bc494bc18d2ff1c62c4f652a26a48d
      }
  
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 66479ac104b039bf5a6e8b72117a7739935d91a5..3d2c7ab697c9b4dde7424aa4f8b6d1ce2204d0e5 100644
+index 00d2bf2b2e65f56e11b99e0a92cdfc889b7dfe64..6ce51936f184d6328c19dc16ac88d45fa855e655 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -694,6 +694,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -696,6 +696,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              generator = new org.bukkit.craftbukkit.generator.CustomChunkGenerator(this, generator, gen);
          }
          // CraftBukkit end

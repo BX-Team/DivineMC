@@ -32,10 +32,10 @@ index 829f7685904fd741e00403647ae76d32275c34a3..65abc4e0094c9486687481053919b7d0
          }
      }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index f32ce8ce68ab453ca38331904ed67a68486473c8..7845da3861d232e0db98357af748419b9272a6c8 100644
+index 6ce51936f184d6328c19dc16ac88d45fa855e655..e2bc44ac706cf36ed0b752af39f89584ec905e4c 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -919,6 +919,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -921,6 +921,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              this.entityTickList
                  .forEach(
                      entity -> {

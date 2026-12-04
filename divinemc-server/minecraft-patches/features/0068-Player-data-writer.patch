@@ -5,10 +5,10 @@ Subject: [PATCH] Player data writer
 
 
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index e39cf1de886b7b906fa261a0d508796b8e7be85f..7c2d38258f40a2ec786e2220c72b4417bd26fbba 100644
+index 0bc8369f27d1d27b625f8a8fa53e6f926ef4679a..43d9779b12c7b3e91269c490f8a77f10e6c0e264 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -517,6 +517,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -518,6 +518,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          LOGGER.warn("Performing emergency save...");
          LOGGER.info("Saving all players...");
          this.getPlayerList().saveAll();
@@ -16,7 +16,7 @@ index e39cf1de886b7b906fa261a0d508796b8e7be85f..7c2d38258f40a2ec786e2220c72b4417
          LOGGER.info("Saved all players");
          LOGGER.info("Saving all worlds...");
          for (final ServerLevel world : this.getAllLevels()) {
-@@ -984,6 +985,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -986,6 +987,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          try {
              this.isSaving = true;
              this.getPlayerList().saveAll(); // Paper - Incremental chunk and player saving; diff on change
@@ -24,7 +24,7 @@ index e39cf1de886b7b906fa261a0d508796b8e7be85f..7c2d38258f40a2ec786e2220c72b4417
              boolean result = this.saveAllChunks(silent, flush, force);
              this.warnOnLowDiskSpace();
              return result;
-@@ -1050,6 +1052,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1052,6 +1054,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              this.playerList.removeAll(this.isRestarting); // Paper
              this.getConnection().handleAllDisconnections(); // Paper
          }
@@ -33,7 +33,7 @@ index e39cf1de886b7b906fa261a0d508796b8e7be85f..7c2d38258f40a2ec786e2220c72b4417
          LOGGER.info("Saving worlds");
  
 diff --git a/net/minecraft/server/PlayerAdvancements.java b/net/minecraft/server/PlayerAdvancements.java
-index f9811af7971cd0d1a04377472211f93f75e0673e..45d67d7b26083a94aa42cf1eb97b0f07efca4cef 100644
+index bcb1f89d2e5c406bbc7b6a26d2a224d8a4179da9..fc4aa01c10fc03f07c2c002bdef561b4571d1c66 100644
 --- a/net/minecraft/server/PlayerAdvancements.java
 +++ b/net/minecraft/server/PlayerAdvancements.java
 @@ -111,6 +111,7 @@ public class PlayerAdvancements {
@@ -73,7 +73,7 @@ index f9811af7971cd0d1a04377472211f93f75e0673e..45d67d7b26083a94aa42cf1eb97b0f07
  
      private void applyFrom(final ServerAdvancementManager manager, final PlayerAdvancements.Data data) {
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index a597852344f871a5182569b53d3aa6987bb62b1e..70cadb4085e6614c43884c9ec30f06f917f4b592 100644
+index e59e4af54aed8a7f85b36af44b4449533011d8a4..443c6f1ce4c645a21f4efbf8d9e733290b65d1b3 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -1255,6 +1255,7 @@ public abstract class PlayerList {

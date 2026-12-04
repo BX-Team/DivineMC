@@ -9,10 +9,10 @@ so the world can't mutate. Sensors unsafe off-thread opt out via
 divinemc$canRunAsync, and TargetingConditions are made thread-local.
 
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index d27f696bc37dc92dae5cbccdf95c2ac7c28298d7..48ec532fe1bce32f7489cd03ba9f33794b5c9ffd 100644
+index b3bfb4bc3d870510b52589507addd9ed02df65bc..188adcf41050d38f7647f747b9dc81315830454a 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -981,6 +981,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -983,6 +983,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
                  this.spigotConfig.currentPrimedTnt = 0; // Spigot
              } else {
                  io.papermc.paper.entity.activation.ActivationRange.activateEntities(this); // Paper - EAR

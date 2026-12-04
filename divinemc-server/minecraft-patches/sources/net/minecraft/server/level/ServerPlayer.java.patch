@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1081,6 +_,12 @@
+@@ -1085,6 +_,12 @@
      }
  
      public void trackStartFallingPosition() {
@@ -13,7 +13,7 @@
          if (this.fallDistance > 0.0 && this.startingToFallPosition == null) {
              this.startingToFallPosition = this.position();
              if (this.currentExplosionImpactPos != null && this.currentExplosionImpactPos.y <= this.startingToFallPosition.y) {
-@@ -1092,6 +_,14 @@
+@@ -1096,6 +_,14 @@
          }
      }
  
@@ -28,7 +28,7 @@
      public void trackEnteredOrExitedLavaOnVehicle() {
          if (this.getVehicle() != null && this.getVehicle().isInLava()) {
              if (this.enteredLavaOnVehiclePosition == null) {
-@@ -3158,7 +_,7 @@
+@@ -3155,7 +_,7 @@
  
      @Override
      public void swingAndResetAttackStrength(final InteractionHand hand, final SwingAnimation animation, final boolean sendToSwingingEntity) {

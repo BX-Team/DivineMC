@@ -123,10 +123,10 @@ index 7b1a8fbbb1d07f4b71f43c288da7d28edfbbe020..d4512910e751a3e198fd3cb2c56d40dc
              }
  
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index ca5383fa06233afeba83ac61954e7c934eb43157..9b49e2157d822483f040e6c086e66cc4c590e5ed 100644
+index 44a8162908de78b2143e9d33a5d1fdc5dd19a2ed..8cc918acc1e6178594f78bd9a2034762e297c4b7 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -1262,6 +1262,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1264,6 +1264,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
      protected void runServer() {
          try {

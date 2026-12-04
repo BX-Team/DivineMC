@@ -35,10 +35,10 @@ index 08e253662a2c183c0ab53a51cc07485cff33bf2c..950865b1f116a92f3425da53c310a180
          };
      }
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 772d408f7c816884e3d4fb3dcefe7965c0a235c4..e39cf1de886b7b906fa261a0d508796b8e7be85f 100644
+index 30178ff78234cd794a5dd2165f6e5602771b0e49..0bc8369f27d1d27b625f8a8fa53e6f926ef4679a 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -1917,6 +1917,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1919,6 +1919,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
          profiler.popPush("server gui refresh");
  
@@ -102,7 +102,7 @@ index fad5c662280084b734afd6a7d1c24d6caaa45637..19141cb0cfa9881fb84cc4c5395c7030
              bridge.removeChannel(channel);
          }
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 5ac9fd8f5dfa01e1cc016c1f2c5e631fbef3d856..605738bf9cbe89cd26af8fc37d13fe61007dccaa 100644
+index d37584326a5b3886fc935dc990e52fd2e5f2ff2d..d3c60634e0d0bbbca110babdbf2fde86481aad40 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -256,6 +256,8 @@ public abstract class PlayerList {
@@ -117,7 +117,7 @@ index 5ac9fd8f5dfa01e1cc016c1f2c5e631fbef3d856..605738bf9cbe89cd26af8fc37d13fe61
 @@ -444,6 +446,7 @@ public abstract class PlayerList {
          return this.remove(player, net.kyori.adventure.text.Component.translatable("multiplayer.player.left", net.kyori.adventure.text.format.NamedTextColor.YELLOW, io.papermc.paper.configuration.GlobalConfiguration.get().messages.useDisplayNameInQuitMessage ? player.getBukkitEntity().displayName() : io.papermc.paper.adventure.PaperAdventure.asAdventure(player.getDisplayName())));
      }
-     public net.kyori.adventure.text.@Nullable Component remove(final ServerPlayer player, final net.kyori.adventure.text.Component leaveMessage) {
+     public net.kyori.adventure.text.@Nullable Component remove(final ServerPlayer player, final net.kyori.adventure.text.@Nullable Component leaveMessage) {
 +        org.leavesmc.leaves.protocol.core.LeavesProtocolManager.handlePlayerLeave(player); // DivineMC - Leaves: Protocol Core
          // Paper end - Fix kick event leave message not being sent
          org.purpurmc.purpur.task.BossBarTask.removeFromAll(player.getBukkitEntity()); // Purpur - Implement TPSBar

@@ -7,10 +7,10 @@ Original license: GPL v3
 Original project: https://github.com/pufferfish-gg/Pufferfish
 
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index d7a4c555177e266d17219d4c31aa7fec0ed780cc..0e7d10dfd21bacd6c30988e085d360ea3024624e 100644
+index 16e226e0a56ecdd13fd48bc0bcbd937747d9cf9a..f3aefb091643ca89822fd074c96ddc30edbacf22 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -4669,10 +4669,13 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4672,10 +4672,13 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
          WorldBorder worldBorder = level.getWorldBorder();
          Vec3 clamped = worldBorder.clampVec3ToBound(xx, y, zz);
          BlockPos.MutableBlockPos pos = BlockPos.containing(clamped).mutable();

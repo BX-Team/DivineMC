@@ -114,12 +114,11 @@
      }
 -    implementation("io.netty:netty-codec-haproxy:4.2.16.Final") // Add support for proxy protocol
 -    implementation("org.apache.logging.log4j:log4j-iostreams:2.26.0")
--    implementation("org.ow2.asm:asm-commons:9.9.1")
 +    implementation(platform("io.netty:netty-bom:4.2.21.Final")) // raises the netty Minecraft ships too, all modules have to match
 +    implementation("io.netty:netty-codec-haproxy:4.2.21.Final") // Add support for proxy protocol
 +    implementation("org.apache.logging.log4j:log4j-iostreams:2.26.1")
-+    implementation("org.ow2.asm:asm-commons:9.11.1")
 +    // DivineMC end - Bump dependencies
+     implementation("org.ow2.asm:asm-commons:9.11.1")
      implementation("org.spongepowered:configurate-yaml:4.2.0")
  
 -    implementation("org.mozilla:rhino-runtime:1.7.14") // Purpur
@@ -142,15 +141,7 @@
      runtimeOnly("com.lmax:disruptor:3.4.4")
      implementation("com.googlecode.json-simple:json-simple:1.1.1") { // change to runtimeOnly once Timings is removed
          isTransitive = false // includes junit
-@@ -195,15 +_,25 @@
-     testImplementation("org.hamcrest:hamcrest:2.2")
-     testImplementation("org.mockito:mockito-core:5.22.0")
-     mockitoAgent("org.mockito:mockito-core:5.22.0") { isTransitive = false } // Configure mockito agent that is needed in newer java versions
--    testImplementation("org.ow2.asm:asm-tree:9.9.1")
-+    testImplementation("org.ow2.asm:asm-tree:9.11.1") // DivineMC - Bump dependencies
-     testImplementation("org.junit-pioneer:junit-pioneer:2.3.0") // CartesianTest
- 
-     // Spark
+@@ -202,8 +_,18 @@
      implementation("me.lucko:spark-api:0.1-20240720.200737-2")
      implementation("me.lucko:spark-paper:1.10.191")
  

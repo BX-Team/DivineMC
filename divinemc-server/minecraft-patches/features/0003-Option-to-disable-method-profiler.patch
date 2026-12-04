@@ -5,10 +5,10 @@ Subject: [PATCH] Option to disable method profiler
 
 
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 1fe83a1e911cc4b265a49e31f1f558b6181b8a34..bdee053bce610758ee6574e01757d4097abc020b 100644
+index 8cc918acc1e6178594f78bd9a2034762e297c4b7..c00b35e310d0dc3639931e2b336b0cbe5cc8ad5a 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -2748,6 +2748,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2750,6 +2750,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      // CraftBukkit end
  
      private ProfilerFiller createProfiler() {

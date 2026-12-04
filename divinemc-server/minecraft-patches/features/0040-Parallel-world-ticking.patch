@@ -453,10 +453,10 @@ index c1257e0413c4ee5e924a5a8db7205514d411b4fb..e6c567f6ede8c7cde651666af506c403
                  // Paper end
                  // CraftBukkit start
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 924f48b5662f19870eddab395f1494868fa2411d..bc7a150c18bd42a7629fd6642a15095a6cdc88a1 100644
+index 0cf385f2a4bb7bea243c8023d8189632cb1003d3..2a482980edf91cf1cfa921c3d7f1091e2f02d112 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -335,6 +335,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -336,6 +336,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      public boolean lagging = false; // Purpur - Lagging threshold
      protected boolean upnp = false; // Purpur - UPnP Port Forwarding
      public gg.pufferfish.pufferfish.util.AsyncExecutor mobSpawnExecutor = new gg.pufferfish.pufferfish.util.AsyncExecutor("Mob Spawning"); // DivineMC - Pufferfish: Optimize mob spawning
@@ -465,7 +465,7 @@ index 924f48b5662f19870eddab395f1494868fa2411d..bc7a150c18bd42a7629fd6642a15095a
      // Paper start - improve tick loop
      public final ca.spottedleaf.common.time.TickData tickTimes1s  = new ca.spottedleaf.common.time.TickData(java.util.concurrent.TimeUnit.SECONDS.toNanos(1L));
      public final ca.spottedleaf.common.time.TickData tickTimes5s  = new ca.spottedleaf.common.time.TickData(java.util.concurrent.TimeUnit.SECONDS.toNanos(5L));
-@@ -438,33 +440,45 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -439,33 +441,45 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      private static final long MAX_CHUNK_EXEC_TIME = 1000L; // 1us
      private static final long TASK_EXECUTION_FAILURE_BACKOFF = 5L * 1000L; // 5us
  
@@ -527,7 +527,7 @@ index 924f48b5662f19870eddab395f1494868fa2411d..bc7a150c18bd42a7629fd6642a15095a
              // it's shown to be bad to constantly hit the queue (chunk loads slow to a crawl), even if no tasks are executed.
              // so, backoff to prevent this
              return;
-@@ -477,7 +491,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -478,7 +492,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
              if (!moreTasks || diff >= MAX_CHUNK_EXEC_TIME) {
                  if (!moreTasks) {
@@ -536,7 +536,7 @@ index 924f48b5662f19870eddab395f1494868fa2411d..bc7a150c18bd42a7629fd6642a15095a
                  }
  
                  // note: negative values reduce the time
-@@ -490,7 +504,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -491,7 +505,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
                  final double overuseCount = (double)overuse/(double)MAX_CHUNK_EXEC_TIME;
                  final long extraSleep = (long)Math.round(overuseCount*CHUNK_TASK_QUEUE_BACKOFF_MIN_TIME);
  
@@ -545,7 +545,7 @@ index 924f48b5662f19870eddab395f1494868fa2411d..bc7a150c18bd42a7629fd6642a15095a
                  return;
              }
          }
-@@ -1519,6 +1533,11 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1521,6 +1535,11 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
      @Override
      protected boolean pollTask() {
@@ -557,7 +557,7 @@ index 924f48b5662f19870eddab395f1494868fa2411d..bc7a150c18bd42a7629fd6642a15095a
          boolean mayHaveMoreTasks = this.packetProcessor.executeSinglePacket() | this.pollTaskInternal(); // Paper - improve tick loop - process packets while waiting inbetween ticks
          this.mayHaveDelayedTasks = mayHaveMoreTasks;
          return mayHaveMoreTasks;
-@@ -1775,6 +1794,21 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1777,6 +1796,21 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
      public final io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList entitySchedulerTickList = new io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList(); // Paper - optimise Folia entity scheduler
  
@@ -579,7 +579,7 @@ index 924f48b5662f19870eddab395f1494868fa2411d..bc7a150c18bd42a7629fd6642a15095a
      protected void tickChildren(final BooleanSupplier haveTime) {
          ProfilerFiller profiler = Profiler.get();
          this.getPlayerList().getPlayers().forEach(playerx -> playerx.connection.suspendFlushing());
-@@ -1831,21 +1865,28 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1833,21 +1867,28 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              level.hasRidableMoveEvent = org.purpurmc.purpur.event.entity.RidableMoveEvent.getHandlerList().getRegisteredListeners().length > 0; // Purpur - Ridables
              level.updateLagCompensationTick(); // Paper - lag compensation
              net.minecraft.world.level.block.entity.HopperBlockEntity.skipHopperEvents = level.paperConfig().hopper.disableMoveEvent || org.bukkit.event.inventory.InventoryMoveItemEvent.getHandlerList().getRegisteredListeners().length == 0; // Paper - Perf: Optimize Hoppers
@@ -615,7 +615,7 @@ index 924f48b5662f19870eddab395f1494868fa2411d..bc7a150c18bd42a7629fd6642a15095a
          this.isIteratingOverLevels = false; // Paper - Throw exception on world create while being ticked
  
          profiler.popPush("connection");
-@@ -1936,6 +1977,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1938,6 +1979,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          Map<ResourceKey<Level>, ServerLevel> oldLevels = this.levels;
          Map<ResourceKey<Level>, ServerLevel> newLevels = Maps.newLinkedHashMap(oldLevels);
          newLevels.remove(level.dimension());
@@ -623,7 +623,7 @@ index 924f48b5662f19870eddab395f1494868fa2411d..bc7a150c18bd42a7629fd6642a15095a
          this.levels = Collections.unmodifiableMap(newLevels);
      }
      // CraftBukkit end
-@@ -2365,7 +2407,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2367,7 +2409,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
                  // Paper end
                  new io.papermc.paper.event.server.ServerResourcesReloadedEvent(cause).callEvent(); // Paper - Add ServerResourcesReloadedEvent; fire after everything has been reloaded
              }, this);
@@ -681,7 +681,7 @@ index c7dfa3225acc9a483b773101073c2987889d0e34..7ea72f6843e2a5a2a4b17e589142cd78
          final CompletableFuture<ChunkAccess> completable = new CompletableFuture<>();
          chunkTaskScheduler.scheduleChunkLoad(
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 7845da3861d232e0db98357af748419b9272a6c8..b1ccfd35c27b378e7d42e6f1ba99cae13d3260aa 100644
+index e2bc44ac706cf36ed0b752af39f89584ec905e4c..354425b8ab51c4a0a0afb69e8a5ec5e6bf6276df 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -197,7 +197,9 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -695,7 +695,7 @@ index 7845da3861d232e0db98357af748419b9272a6c8..b1ccfd35c27b378e7d42e6f1ba99cae1
      private final ServerWaypointManager waypointManager;
      private EnvironmentAttributeSystem environmentAttributes;
      // Paper - rewrite chunk system
-@@ -1705,6 +1707,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1707,6 +1709,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      }
  
      private void addPlayer(final ServerPlayer player) {
@@ -703,7 +703,7 @@ index 7845da3861d232e0db98357af748419b9272a6c8..b1ccfd35c27b378e7d42e6f1ba99cae1
          Entity existing = this.getEntity(player.getUUID());
          if (existing != null) {
              LOGGER.warn("Force-added player with duplicate UUID {}", player.getUUID());
-@@ -1717,7 +1720,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1719,7 +1722,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
  
      // CraftBukkit start
      private boolean addEntity(final Entity entity, final org.bukkit.event.entity.CreatureSpawnEvent.@Nullable SpawnReason spawnReason) {
@@ -719,7 +719,7 @@ index 7845da3861d232e0db98357af748419b9272a6c8..b1ccfd35c27b378e7d42e6f1ba99cae1
          // Paper start - extra debug info
          if (entity.valid) {
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 309382d61f194d05896ba38fe53d15be889b45a3..bf4b571987c24481f5ef9845888239e38350fb9b 100644
+index b582076448f9fd08218cab2288417e41cfa30fd3..d35aa4434ff131e6e59c3045c7dd9750ecc11dbd 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -279,7 +279,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -731,7 +731,7 @@ index 309382d61f194d05896ba38fe53d15be889b45a3..bf4b571987c24481f5ef9845888239e3
      private boolean postEffectsDirty = true;
      private long timeEntitySatOnShoulder;
      private CompoundTag shoulderEntityLeft = new CompoundTag();
-@@ -1578,6 +1578,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1582,6 +1582,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      @Override
      public @Nullable ServerPlayer teleport(TeleportTransition transition) { // Paper - make non-final
@@ -739,7 +739,7 @@ index 309382d61f194d05896ba38fe53d15be889b45a3..bf4b571987c24481f5ef9845888239e3
          if (this.isSleeping()) return null; // CraftBukkit - SPIGOT-3154
          if (this.isRemoved()) {
              return null;
-@@ -1625,6 +1626,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1629,6 +1630,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
              return this;
          }
  
@@ -748,7 +748,7 @@ index 309382d61f194d05896ba38fe53d15be889b45a3..bf4b571987c24481f5ef9845888239e3
          LevelData levelData = newLevel.getLevelData();
          this.connection.restartClientLoadTimerAfterRespawn(); // Paper - reset client world load status on cross-dimension teleport
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index afe0c6a6c1c2dc4476def9f91a1d16fd436e400f..5ac9fd8f5dfa01e1cc016c1f2c5e631fbef3d856 100644
+index d369c77b7342d9d77499903d66c7ac1e55d086c2..d37584326a5b3886fc935dc990e52fd2e5f2ff2d 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -158,6 +158,7 @@ public abstract class PlayerList {
@@ -1469,18 +1469,9 @@ index 6b3ce2ded53a7ea46cf7f0cb49043a022f6d9ee7..fbf0e14f6dd7907e2cb3a63a4410dbfe
      }
  }
 diff --git a/net/minecraft/world/level/storage/SavedDataStorage.java b/net/minecraft/world/level/storage/SavedDataStorage.java
-index d2a379b55467af19d9c7915e6964f97ca7ea264f..fe50a495341c9c08c129d9f6d2ab61a17b8cd217 100644
+index 1398fbba5101ee0a601a603ccd4c3e0dd4fef099..8fc201e515e6815d13199670b57712209e46e532 100644
 --- a/net/minecraft/world/level/storage/SavedDataStorage.java
 +++ b/net/minecraft/world/level/storage/SavedDataStorage.java
-@@ -40,7 +40,7 @@ import org.slf4j.Logger;
- 
- public class SavedDataStorage implements AutoCloseable {
-     private static final Logger LOGGER = LogUtils.getLogger();
--    public final Map<SavedDataType<?>, Optional<SavedData>> cache = new HashMap<>();
-+    public final Map<SavedDataType<?>, Optional<SavedData>> cache = new java.util.concurrent.ConcurrentHashMap<>(); // DivineMC - Parallel world ticking - created before divinemc.yml is read
-     private final DataFixer fixerUpper;
-     private final HolderLookup.Provider registries;
-     private final Path dataFolder;
 @@ -63,24 +63,37 @@ public class SavedDataStorage implements AutoCloseable {
      }
  

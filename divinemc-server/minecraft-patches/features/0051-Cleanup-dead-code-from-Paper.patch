@@ -69,10 +69,10 @@ index 1a3b19c786d725eff5e0e343a3f68925fa14e597..8099592bf030dec91f9c515e4aac3f5f
      }
  }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 3417a73e728ccb584d23a338ef0b116df056d8c3..c6882919e1d00e3cd28bd5582f4f2aad24c739a4 100644
+index 5a149fbc792f11572965c7c3829682d40a1b31bb..745a99b9e36786455295fff5232c1b64b67db061 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -1546,11 +1546,6 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1548,11 +1548,6 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      public void tickNonPassenger(final Entity entity) {
          // Paper start - log detailed entity tick information
          ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread("Cannot tick an entity off-main");
@@ -84,7 +84,7 @@ index 3417a73e728ccb584d23a338ef0b116df056d8c3..c6882919e1d00e3cd28bd5582f4f2aad
          ProfilerFiller profiler = Profiler.get();
          profiler.push(entity.typeHolder()::getRegisteredName);
          profiler.incrementCounter("tickNonPassenger");
-@@ -1565,13 +1560,6 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1567,13 +1562,6 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          for (Entity passenger : entity.getPassengers()) {
              this.tickPassenger(entity, passenger, isActive); // Paper - EAR 2
          }
