@@ -816,7 +816,7 @@ index 62c7ba74e22df3a3d681c6e1c80e31d308aefe94..78ee202ca9cc1850b7325dc096f6c157
      }
  
 diff --git a/net/minecraft/world/level/pathfinder/PathFinder.java b/net/minecraft/world/level/pathfinder/PathFinder.java
-index b903ae067130b460fca782fa8f37e9405670eeee..59e9d71a41a0f7cb81f01820c644363da7b9db99 100644
+index b903ae067130b460fca782fa8f37e9405670eeee..cb6bf21ee71550ce64c7a1175dd80e88238ad4b4 100644
 --- a/net/minecraft/world/level/pathfinder/PathFinder.java
 +++ b/net/minecraft/world/level/pathfinder/PathFinder.java
 @@ -19,6 +19,8 @@ import net.minecraft.world.entity.Mob;
@@ -849,7 +849,7 @@ index b903ae067130b460fca782fa8f37e9405670eeee..59e9d71a41a0f7cb81f01820c644363d
  
      public void setCaptureDebug(final BooleanSupplier captureDebug) {
          this.captureDebug = captureDebug;
-@@ -48,27 +58,96 @@ public class PathFinder {
+@@ -48,27 +58,101 @@ public class PathFinder {
          final int reachRange,
          final float maxVisitedNodesMultiplier
      ) {
@@ -896,6 +896,12 @@ index b903ae067130b460fca782fa8f37e9405670eeee..59e9d71a41a0f7cb81f01820c644363d
 +        final NodeEvaluatorGenerator generatorCapture = this.nodeEvaluatorGenerator;
 +
 +        final int nodeEvaluatorFeatures = org.bxteam.divinemc.async.pathfinding.NodeEvaluatorFeatures.fromNodeEvaluator(nodeEvaluator);
++        // getStart() reads live mob state (fluid trackers, position), so it must run here, not on the pathfinding thread
++        final int startX = from.x;
++        final int startY = from.y;
++        final int startZ = from.z;
++        final PathType startType = from.type;
++        final float startCostMalus = from.costMalus;
 +
 +        nodeEvaluator.done();
 +        org.bxteam.divinemc.async.pathfinding.NodeEvaluatorCache.returnNodeEvaluator(nodeEvaluator);
@@ -909,10 +915,9 @@ index b903ae067130b460fca782fa8f37e9405670eeee..59e9d71a41a0f7cb81f01820c644363d
 +                asyncEvaluator.prepare(regionCapture, mobCapture);
 +                asyncEvaluator.clearCache();
 +
-+                Node asyncStart = asyncEvaluator.getStart();
-+                if (asyncStart == null) {
-+                    return new Path(Lists.newArrayList(), targets.iterator().next(), false);
-+                }
++                Node asyncStart = asyncEvaluator.getNode(startX, startY, startZ);
++                asyncStart.type = startType;
++                asyncStart.costMalus = startCostMalus;
 +
 +                List<Map.Entry<Target, BlockPos>> asyncTos = Lists.newArrayList();
 +                for (BlockPos pos : targets) {
@@ -953,7 +958,7 @@ index b903ae067130b460fca782fa8f37e9405670eeee..59e9d71a41a0f7cb81f01820c644363d
          ProfilerFiller profiler = Profiler.get();
          profiler.push("find_path");
          profiler.markForCharting(MetricCategory.PATH_FINDING);
-@@ -76,20 +155,22 @@ public class PathFinder {
+@@ -76,20 +160,22 @@ public class PathFinder {
          from.g = 0.0F;
          from.h = this.getBestH(from, targets);
          from.f = from.h;
@@ -982,7 +987,7 @@ index b903ae067130b460fca782fa8f37e9405670eeee..59e9d71a41a0f7cb81f01820c644363d
              current.closed = true;
  
              // Paper start - Perf: remove streams and optimize collection
-@@ -112,10 +193,10 @@ public class PathFinder {
+@@ -112,10 +198,10 @@ public class PathFinder {
              }
  
              if (!(current.distanceTo(from) >= maxPathLength)) {
@@ -995,7 +1000,7 @@ index b903ae067130b460fca782fa8f37e9405670eeee..59e9d71a41a0f7cb81f01820c644363d
                      float distance = this.distance(current, neighbor);
                      neighbor.walkedDistance = current.walkedDistance + distance;
                      float tentativeGScore = current.g + distance + neighbor.costMalus;
-@@ -124,10 +205,10 @@ public class PathFinder {
+@@ -124,10 +210,10 @@ public class PathFinder {
                          neighbor.g = tentativeGScore;
                          neighbor.h = this.getBestH(neighbor, targets) * 1.5F;
                          if (neighbor.inOpenSet()) {
@@ -1008,7 +1013,7 @@ index b903ae067130b460fca782fa8f37e9405670eeee..59e9d71a41a0f7cb81f01820c644363d
                          }
                      }
                  }
-@@ -152,9 +233,9 @@ public class PathFinder {
+@@ -152,9 +238,9 @@ public class PathFinder {
              for(Map.Entry<Target, BlockPos> entry : targets) {
                  set.add(entry.getKey());
              }
