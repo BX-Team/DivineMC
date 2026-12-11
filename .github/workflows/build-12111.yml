@@ -6,20 +6,37 @@ on:
       - "ver/1.21.11"
   workflow_dispatch:
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: blacksmith-8vcpu-ubuntu-2204
-    if: "!contains(github.event.commits[0].message, '[ci-skip]')"
+    if: "!contains(github.event.head_commit.message, '[ci-skip]')"
     env:
-      BUILD_NUMBER: ${{ github.run_number }}
       API_KEY: ${{ secrets.API_KEY }}
     outputs:
-      build_number: ${{ env.BUILD_NUMBER }}
+      build_number: ${{ steps.buildNumber.outputs.number }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      - name: Resolve Build Number
+        id: buildNumber
+        run: |
+          mcversion=$(grep "mcVersion" gradle.properties | cut -d'=' -f2 | sed 's/\r//')
+          next=$(curl -fsS -H "Authorization: Bearer $API_KEY" \
+            "https://api.bxteam.org/v1/publish/next/divinemc/$mcversion" | jq -r '.next')
+          if [ -z "$next" ] || [ "$next" = "null" ]; then
+            echo "Could not resolve the next build number"
+            exit 1
+          fi
+          echo "Building #$next of $mcversion"
+          echo "BUILD_NUMBER=$next" >> "$GITHUB_ENV"
+          echo "number=$next" >> "$GITHUB_OUTPUT"
 
       - name: Setup Gradle Cache
         uses: actions/cache@v4

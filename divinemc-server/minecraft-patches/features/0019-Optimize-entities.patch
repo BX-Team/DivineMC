@@ -1,0 +1,239 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: NONPLAYT <nonplay@bxteam.org>
+Date: Fri, 11 Dec 2026 03:22:18 +0300
+Subject: [PATCH] Optimize entities
+
+
+diff --git a/net/minecraft/world/entity/AgeableMob.java b/net/minecraft/world/entity/AgeableMob.java
+index 4b918f07a13e7b99c25f92ae377742cf0a7e2ead..f494c5f006396ceb69582ce2b26afe606b1ee034 100644
+--- a/net/minecraft/world/entity/AgeableMob.java
++++ b/net/minecraft/world/entity/AgeableMob.java
+@@ -124,6 +124,16 @@ public abstract class AgeableMob extends PathfinderMob {
+     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+         if (DATA_BABY_ID.equals(key)) {
+             this.refreshDimensions();
++            // DivineMC start - Optimize entities
++            if (isBaby()) {
++                net.caffeinemc.mods.lithium.common.ai.brain.SensorHelper.enableSensor(this, net.minecraft.world.entity.ai.sensing.SensorType.NEAREST_ADULT, true);
++            } else {
++                net.caffeinemc.mods.lithium.common.ai.brain.SensorHelper.disableSensor(this, net.minecraft.world.entity.ai.sensing.SensorType.NEAREST_ADULT);
++                if (this.getBrain().hasMemoryValue(net.minecraft.world.entity.ai.memory.MemoryModuleType.NEAREST_VISIBLE_ADULT)) {
++                    this.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.NEAREST_VISIBLE_ADULT, java.util.Optional.empty());
++                }
++            }
++            // DivineMC end - Optimize entities
+         }
+ 
+         super.onSyncedDataUpdated(key);
+diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
+index 80addab3614175119138a5c94ab8fa451b9888b9..3bf60618f01701d4b374e7c7d53dfdc6634eda4a 100644
+--- a/net/minecraft/world/entity/Entity.java
++++ b/net/minecraft/world/entity/Entity.java
+@@ -1742,6 +1742,10 @@ public abstract class Entity implements SyncedDataHolder, DebugValueSource, Name
+ 
+     private int checkInsideBlocks(Vec3 from, Vec3 to, InsideBlockEffectApplier.StepBasedCollector stepBasedCollector, LongSet visited, int maxSteps) {
+         AABB aabb = this.makeBoundingBox(to).deflate(1.0E-5F);
++        // DivineMC start - Optimize entities
++        final net.minecraft.world.level.chunk.ChunkAccess[] cachedChunk = new  net.minecraft.world.level.chunk.ChunkAccess[] { null };
++        final long[] lastChunkPos = { Long.MIN_VALUE };
++        // DivineMC end - Optimize entities
+         boolean flag = from.distanceToSqr(to) > Mth.square(0.9999900000002526);
+         boolean flag1 = this.level instanceof ServerLevel serverLevel
+             && serverLevel.getServer().debugSubscribers().hasAnySubscriberFor(DebugSubscriptions.ENTITY_BLOCK_INTERSECTIONS);
+@@ -1757,7 +1761,21 @@ public abstract class Entity implements SyncedDataHolder, DebugValueSource, Name
+                     return false;
+                 } else {
+                     atomicInteger.set(index);
+-                    BlockState blockState = this.level().getBlockState(pos);
++                    // DivineMC start - Optimize entities
++                    final int chunkX = pos.getX() >> 4;
++                    final int chunkZ = pos.getZ() >> 4;
++                    final long chunkLongPos = ((long) chunkZ << 32) | (chunkX & 0xFFFFFFFFL);
++                    if (lastChunkPos[0] != chunkLongPos) {
++                        // update cache, this is a different chunk than previous
++                        lastChunkPos[0] = chunkLongPos;
++                        cachedChunk[0] = this.level.getChunkIfLoaded(chunkX, chunkZ);
++                    }
++                    net.minecraft.world.level.chunk.ChunkAccess chunk = cachedChunk[0];
++                    if (chunk == null) {
++                        return true;
++                    }
++                    BlockState blockState = chunk.getBlockState(pos);
++                    // DivineMC end - Optimize entities
+                     if (blockState.isAir()) {
+                         if (flag1) {
+                             this.debugBlockIntersection((ServerLevel)this.level(), pos.immutable(), false, false);
+diff --git a/net/minecraft/world/entity/InsideBlockEffectApplier.java b/net/minecraft/world/entity/InsideBlockEffectApplier.java
+index 934bebe2fc044d9c206d7e328e5c273b56ffbb2f..3ffddee3d257d252f2e4982240f2e937066416a3 100644
+--- a/net/minecraft/world/entity/InsideBlockEffectApplier.java
++++ b/net/minecraft/world/entity/InsideBlockEffectApplier.java
+@@ -31,68 +31,115 @@ public interface InsideBlockEffectApplier {
+ 
+     public static class StepBasedCollector implements InsideBlockEffectApplier {
+         private static final InsideBlockEffectType[] APPLY_ORDER = InsideBlockEffectType.values();
+-        private static final int NO_STEP = -1;
+-        private final Map<InsideBlockEffectType, Consumer<Entity>> effectsInStep = new java.util.EnumMap<>(InsideBlockEffectType.class); // Paper - track position inside effect was triggered on
+-        private final Map<InsideBlockEffectType, List<Consumer<Entity>>> beforeEffectsInStep = Util.makeEnumMap(
+-            InsideBlockEffectType.class, insideBlockEffectType -> new ArrayList<>()
+-        );
+-        private final Map<InsideBlockEffectType, List<Consumer<Entity>>> afterEffectsInStep = Util.makeEnumMap(
+-            InsideBlockEffectType.class, insideBlockEffectType -> new ArrayList<>()
+-        );
+-        private final List<Consumer<Entity>> finalEffects = new ArrayList<>();
++        // DivineMC start - Optimize entities
++        private final Consumer<Entity>[] effectsInStep = new Consumer[APPLY_ORDER.length];
++        private final it.unimi.dsi.fastutil.objects.ObjectArrayList<Consumer<Entity>>[] beforeEffectsInStep = new it.unimi.dsi.fastutil.objects.ObjectArrayList[APPLY_ORDER.length];
++        private final it.unimi.dsi.fastutil.objects.ObjectArrayList<Consumer<Entity>>[] afterEffectsInStep = new it.unimi.dsi.fastutil.objects.ObjectArrayList[APPLY_ORDER.length];
++        private final it.unimi.dsi.fastutil.objects.ObjectArrayList<Consumer<Entity>> finalEffects = new it.unimi.dsi.fastutil.objects.ObjectArrayList<>();
++        // DivineMC end - Optimize entities
+         private int lastStep = -1;
+ 
+-        public void advanceStep(int step, net.minecraft.core.BlockPos pos) { // Paper - track position inside effect was triggered on
+-            this.currentBlockPos = pos; // Paper - track position inside effect was triggered on
++        // DivineMC start - Optimize entities
++        public StepBasedCollector() {
++            for (int i = 0; i < APPLY_ORDER.length; i++) {
++                beforeEffectsInStep[i] = new it.unimi.dsi.fastutil.objects.ObjectArrayList<>(2);
++                afterEffectsInStep[i] = new it.unimi.dsi.fastutil.objects.ObjectArrayList<>(2);
++            }
++        }
++
++        public void advanceStep(int step, net.minecraft.core.BlockPos pos) {
++            this.currentBlockPos = pos;
+             if (this.lastStep != step) {
+                 this.lastStep = step;
+                 this.flushStep();
+             }
+         }
++        // DivineMC end - Optimize entities
+ 
+         public void applyAndClear(Entity entity) {
+             this.flushStep();
+ 
+-            for (Consumer<Entity> consumer : this.finalEffects) {
++            // DivineMC start - Optimize entities
++            List<Consumer<Entity>> effects = this.finalEffects;
++            int size = effects.size();
++
++            if (size == 0) {
++                this.lastStep = -1;
++                return;
++            }
++
++            if (!entity.isAlive()) {
++                effects.clear();
++                this.lastStep = -1;
++                return;
++            }
++
++            int i = 0;
++            while (i < size - 3) {
++                effects.get(i++).accept(entity);
++                effects.get(i++).accept(entity);
++                effects.get(i++).accept(entity);
++                effects.get(i++).accept(entity);
+                 if (!entity.isAlive()) {
+                     break;
+                 }
++            }
+ 
+-                consumer.accept(entity);
++            if (entity.isAlive()) {
++                for (; i < size; i++) {
++                    effects.get(i).accept(entity);
++                    if (!entity.isAlive()) {
++                        break;
++                    }
++                }
+             }
+ 
+-            this.finalEffects.clear();
++            effects.clear();
++            // DivineMC end - Optimize entities
+             this.lastStep = -1;
+         }
+ 
+         private void flushStep() {
+-            for (InsideBlockEffectType insideBlockEffectType : APPLY_ORDER) {
+-                List<Consumer<Entity>> list = this.beforeEffectsInStep.get(insideBlockEffectType);
+-                this.finalEffects.addAll(list);
+-                list.clear();
+-                if (this.effectsInStep.remove(insideBlockEffectType) instanceof final Consumer<Entity> recordedEffect) { // Paper - track position inside effect was triggered on - better than null check to avoid diff.
+-                    this.finalEffects.add(recordedEffect); // Paper - track position inside effect was triggered on
++            // DivineMC start - Optimize entities
++            final int len = APPLY_ORDER.length;
++            final Consumer<Entity>[] effectArr = this.effectsInStep;
++            final List<Consumer<Entity>> finalList = this.finalEffects;
++
++            for (int i = 0; i < len; i++) {
++                List<Consumer<Entity>> beforeList = this.beforeEffectsInStep[i];
++                if (!beforeList.isEmpty()) {
++                    finalList.addAll(beforeList);
++                    beforeList.clear();
+                 }
+ 
+-                List<Consumer<Entity>> list1 = this.afterEffectsInStep.get(insideBlockEffectType);
+-                this.finalEffects.addAll(list1);
+-                list1.clear();
++                Consumer<Entity> effect = effectArr[i];
++                if (effect != null) {
++                    finalList.add(effect);
++                    effectArr[i] = null;
++                }
++
++                List<Consumer<Entity>> afterList = this.afterEffectsInStep[i];
++                if (!afterList.isEmpty()) {
++                    finalList.addAll(afterList);
++                    afterList.clear();
++                }
+             }
++            // DivineMC end - Optimize entities
+         }
+ 
+         @Override
+         public void apply(InsideBlockEffectType type) {
+-            this.effectsInStep.put(type, recorded(type));  // Paper - track position inside effect was triggered on
++            effectsInStep[type.ordinal()] = recorded(type); // DivineMC - Optimize entities
+         }
+ 
+         @Override
+         public void runBefore(InsideBlockEffectType type, Consumer<Entity> effect) {
+-            this.beforeEffectsInStep.get(type).add(effect);
++            beforeEffectsInStep[type.ordinal()].add(effect); // DivineMC - Optimize entities
+         }
+ 
+         @Override
+         public void runAfter(InsideBlockEffectType type, Consumer<Entity> effect) {
+-            this.afterEffectsInStep.get(type).add(effect);
++            afterEffectsInStep[type.ordinal()].add(effect); // DivineMC - Optimize entities
+         }
+ 
+         // Paper start - track position inside effect was triggered on
+diff --git a/net/minecraft/world/entity/ai/sensing/VillagerBabiesSensor.java b/net/minecraft/world/entity/ai/sensing/VillagerBabiesSensor.java
+index 24d1928445b5571e040a2b12d5c82e77a880d9bd..dac0a23aebf2dea1972c07d5c82079da7c9837ac 100644
+--- a/net/minecraft/world/entity/ai/sensing/VillagerBabiesSensor.java
++++ b/net/minecraft/world/entity/ai/sensing/VillagerBabiesSensor.java
+@@ -21,9 +21,22 @@ public class VillagerBabiesSensor extends Sensor<LivingEntity> {
+         entity.getBrain().setMemory(MemoryModuleType.VISIBLE_VILLAGER_BABIES, this.getNearestVillagerBabies(entity));
+     }
+ 
++    // DivineMC start - Optimize baby villager sensor
+     private List<LivingEntity> getNearestVillagerBabies(LivingEntity livingEntity) {
+-        return ImmutableList.copyOf(this.getVisibleEntities(livingEntity).findAll(this::isVillagerBaby));
++        NearestVisibleLivingEntities visibleEntities = this.getVisibleEntities(livingEntity);
++        ImmutableList.Builder<LivingEntity> babies = ImmutableList.builder();
++
++        for (LivingEntity target : visibleEntities.nearbyEntities) {
++            if (target.getType() == EntityType.VILLAGER
++                && target.isBaby()
++                && visibleEntities.lineOfSightTest.test(target)) {
++                babies.add(target);
++            }
++        }
++
++        return babies.build();
+     }
++    // DivineMC end - Optimize baby villager sensor
+ 
+     private boolean isVillagerBaby(LivingEntity livingEntity) {
+         return livingEntity.getType() == EntityType.VILLAGER && livingEntity.isBaby();

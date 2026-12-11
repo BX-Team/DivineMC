@@ -1,6 +1,7 @@
 package org.bxteam.divinemc.async.rct;
 
 import ca.spottedleaf.moonrise.common.list.IteratorSafeOrderedReferenceSet;
+import ca.spottedleaf.moonrise.common.list.ReferenceList;
 import ca.spottedleaf.moonrise.common.util.CoordinateUtils;
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import com.mojang.datafixers.DataFixer;
@@ -57,11 +58,15 @@ public final class RegionizedChunkTicking extends ServerChunkCache {
     }
 
     @Override
-    protected void iterateTickingChunksFaster(final @NotNull CompletableFuture<Void> spawns) {
+    protected void iterateTickingChunksFaster() {
         final long start = System.nanoTime();
         final ServerLevel world = this.level;
         final int randomTickSpeed = world.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
-        final LevelChunk[] raw = world.moonrise$getEntityTickingChunks().toArray(new LevelChunk[0]);
+        final ReferenceList<LevelChunk> tickingChunks = world.moonrise$getEntityTickingChunks();
+        final LevelChunk[] raw;
+        synchronized (tickingChunks) {
+            raw = Arrays.copyOf(tickingChunks.getRawDataUnchecked(), tickingChunks.size());
+        }
         final TickPair tickPair = computePlayerRegions();
         final RegionData[] regions = tickPair.regions();
 
@@ -75,7 +80,6 @@ public final class RegionizedChunkTicking extends ServerChunkCache {
         }
 
         finishTicking(futures, randomTickSpeed, raw, tickPair);
-        spawns.join();
         final long end = System.nanoTime();
         avgTime.add(end - start);
     }

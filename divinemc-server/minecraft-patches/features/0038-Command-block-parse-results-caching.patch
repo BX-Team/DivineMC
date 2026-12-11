@@ -5,79 +5,29 @@ Subject: [PATCH] Command block parse results caching
 
 
 diff --git a/net/minecraft/world/level/BaseCommandBlock.java b/net/minecraft/world/level/BaseCommandBlock.java
-index 183ad542a6589071a37f1036b9bbe7dd141f7ed8..7d7d47c20779327f9e5a6caae2e17da65140acc4 100644
+index 183ad542a6589071a37f1036b9bbe7dd141f7ed8..63cd5fe5b55d0314f94bb7a413445acdd3330a0e 100644
 --- a/net/minecraft/world/level/BaseCommandBlock.java
 +++ b/net/minecraft/world/level/BaseCommandBlock.java
-@@ -30,6 +30,10 @@ public abstract class BaseCommandBlock {
+@@ -30,6 +30,7 @@ public abstract class BaseCommandBlock {
      @Nullable Component lastOutput;
      private String command = "";
      private @Nullable Component customName;
-+    // DivineMC start - Caching command block parse results
-+    private String lastExecutedCommand;
-+    private com.mojang.brigadier.ParseResults<CommandSourceStack> parseResultsCache;
-+    // DivineMC end - Caching command block parse results
++    private final org.bxteam.divinemc.command.CommandBlockParseCache parseCache = new org.bxteam.divinemc.command.CommandBlockParseCache(); // DivineMC - Command block parse results caching
      // CraftBukkit start
      protected abstract org.bukkit.command.CommandSender getBukkitSender(CommandSourceStack wrapper);
      public abstract ServerLevel getLevel();
-@@ -110,13 +114,41 @@ public abstract class BaseCommandBlock {
-                                 this.successCount++;
-                             }
-                         });
--                        // Paper start - ServerCommandEvent
--                        org.bukkit.event.server.ServerCommandEvent event = new org.bukkit.event.server.ServerCommandEvent(commandSourceStack.getBukkitSender(), net.minecraft.commands.Commands.trimOptionalPrefix(this.command));
--                        if (!event.callEvent()) {
--                            return true;
-+                        // DivineMC start - Command block parse results caching
-+                        if (org.bxteam.divinemc.config.DivineConfig.PerformanceCategory.commandBlockParseResultsCaching) {
-+                            String commandCache = this.command;
-+                            // noinspection DuplicatedCode
-+                            com.google.common.base.Joiner joiner = com.google.common.base.Joiner.on(" ");
-+
-+                            if (commandCache.startsWith("/")) {
-+                                commandCache = commandCache.substring(1);
-+                            }
-+
-+                            org.bukkit.event.server.ServerCommandEvent event = new org.bukkit.event.server.ServerCommandEvent(commandSourceStack.getBukkitSender(), commandCache);
-+                            org.bukkit.Bukkit.getPluginManager().callEvent(event);
-+                            if (!event.isCancelled()) {
-+                                commandCache = event.getCommand();
-+                                String[] args = commandCache.split(" ");
-+
-+                                if (args.length != 0) {
-+                                    String newCommand = joiner.join(args);
-+                                    if (!newCommand.equals(lastExecutedCommand) || parseResultsCache == null) {
-+                                        //net.minecraft.server.MinecraftServer.LOGGER.info("Recompiling parse results cache for command block at ({}, {}, {})", this.getPosition().x, this.getPosition().y, this.getPosition().z); // TODO: check this
-+                                        this.cache(level.getServer().getCommands().getDispatcher(), commandSourceStack, newCommand);
-+                                    }
-+                                    level.getServer().getCommands().performCommand(parseResultsCache, newCommand);
-+                                }
-+                            }
-+                        } else {
-+                            // Paper start - ServerCommandEvent
-+                            org.bukkit.event.server.ServerCommandEvent event = new org.bukkit.event.server.ServerCommandEvent(commandSourceStack.getBukkitSender(), net.minecraft.commands.Commands.trimOptionalPrefix(this.command));
-+                            if (!event.callEvent()) {
-+                                return true;
-+                            }
-+                            level.getServer().getCommands().performPrefixedCommand(commandSourceStack, event.getCommand());
-+                            // Paper end - ServerCommandEvent
+@@ -115,7 +116,13 @@ public abstract class BaseCommandBlock {
+                         if (!event.callEvent()) {
+                             return true;
                          }
 -                        level.getServer().getCommands().performPrefixedCommand(commandSourceStack, event.getCommand());
--                        // Paper end - ServerCommandEvent
++                        // DivineMC start - Command block parse results caching
++                        if (org.bxteam.divinemc.config.DivineConfig.PerformanceCategory.commandBlockParseResultsCaching) {
++                            this.parseCache.perform(level.getServer().getCommands(), commandSourceStack, event.getCommand());
++                        } else {
++                            level.getServer().getCommands().performPrefixedCommand(commandSourceStack, event.getCommand());
++                        }
 +                        // DivineMC end - Command block parse results caching
+                         // Paper end - ServerCommandEvent
                      }
                  } catch (Throwable var7) {
-                     CrashReport crashReport = CrashReport.forThrowable(var7, "Executing command block");
-@@ -137,6 +169,13 @@ public abstract class BaseCommandBlock {
-         }
-     }
- 
-+    // DivineMC start - Command block parse results caching
-+    private void cache(com.mojang.brigadier.CommandDispatcher<CommandSourceStack> dispatcher, CommandSourceStack commandSourceStack, String commandCache) {
-+        this.parseResultsCache = dispatcher.parse(commandCache, commandSourceStack);
-+        this.lastExecutedCommand = commandCache;
-+    }
-+    // DivineMC end - Command block parse results caching
-+
-     public BaseCommandBlock.CloseableCommandBlockSource createSource(ServerLevel level) { // Paper - public, remove nullable
-         return new BaseCommandBlock.CloseableCommandBlockSource(level, this.trackOutput); // Paper - add back source when output disabled
-     }

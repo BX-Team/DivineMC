@@ -19,7 +19,6 @@ import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.bxteam.divinemc.async.pathfinding.PathfindTaskRejectPolicy;
-import org.bxteam.divinemc.chunk.ChunkSystemAlgorithm;
 import org.bxteam.divinemc.config.annotations.Experimental;
 import org.bxteam.divinemc.region.EnumRegionFileExtension;
 import org.bxteam.divinemc.region.Flusher;
@@ -149,6 +148,36 @@ public class DivineConfig {
         if (comment.length > 0) config.setComment(key, String.join("\n", comment), CommentType.BLOCK);
     }
 
+    private static void removedOptions() {
+        if (config.getBoolean(ConfigCategory.MISC.key("lag-compensation.enabled"), false)) {
+            LOGGER.warn("Lag compensation has been removed from DivineMC; misc.lag-compensation is ignored and will be deleted from the config.");
+        }
+        if (config.getBoolean(ConfigCategory.NETWORK.key("player-profile-result-caching.enabled"), false)) {
+            LOGGER.warn("Player profile result caching has been removed from DivineMC: it let anyone join under a cached player name without a Mojang session check. network.player-profile-result-caching is ignored and will be deleted from the config.");
+        }
+        removeLegacy(
+            ConfigCategory.MISC.key("lag-compensation.enabled"),
+            ConfigCategory.MISC.key("lag-compensation.block-entity-acceleration"),
+            ConfigCategory.MISC.key("lag-compensation.block-breaking-acceleration"),
+            ConfigCategory.MISC.key("lag-compensation.eating-acceleration"),
+            ConfigCategory.MISC.key("lag-compensation.potion-effect-acceleration"),
+            ConfigCategory.MISC.key("lag-compensation.fluid-acceleration"),
+            ConfigCategory.MISC.key("lag-compensation.pickup-acceleration"),
+            ConfigCategory.MISC.key("lag-compensation.portal-acceleration"),
+            ConfigCategory.MISC.key("lag-compensation.time-acceleration"),
+            ConfigCategory.MISC.key("lag-compensation.random-tick-speed-acceleration"),
+            ConfigCategory.ASYNC.key("chunk-sending.enable"),
+            ConfigCategory.ASYNC.key("chunk-sending.max-threads"),
+            ConfigCategory.PERFORMANCE.key("chunks.experimental.enable-structure-layout-optimizer"),
+            ConfigCategory.PERFORMANCE.key("chunks.experimental.deduplicate-shuffled-template-pool-element-list"),
+            ConfigCategory.NETWORK.key("player-profile-result-caching.enabled"),
+            ConfigCategory.NETWORK.key("player-profile-result-caching.timeout"),
+            ConfigCategory.PERFORMANCE.key("chunks.chunk-worker-algorithm"),
+            ConfigCategory.ASYNC.key("mob-spawning.async-natural-spawn"),
+            ConfigCategory.PERFORMANCE.key("optimizations.skip-useless-secondary-poi-sensor")
+        );
+    }
+
     private static void removeLegacy(String... keys) {
         for (String key : keys) {
             if (config.contains(key)) {
@@ -257,13 +286,8 @@ public class DivineConfig {
         public static int parallelTrackerThreads = 1;
         public static int parallelTrackerKeepalive = 60;
 
-        // Async chunk sending settings
-        public static boolean asyncChunkSendingEnabled = true;
-        public static int asyncChunkSendingMaxThreads = 1;
-
         // Async mob spawning settings
-        public static boolean enableAsyncSpawning = true;
-        public static boolean asyncNaturalSpawn = true;
+        public static boolean enableAsyncSpawning = false;
 
         public static void load() {
             enableAutoAllocation();
@@ -271,7 +295,6 @@ public class DivineConfig {
             regionizedChunkTicking();
             asyncPathfinding();
             parallelEntityTracker();
-            asyncChunkSending();
             asyncMobSpawning();
             autoAllocation();
         }
@@ -434,23 +457,9 @@ public class DivineConfig {
             }
         }
 
-        private static void asyncChunkSending() {
-            asyncChunkSendingEnabled = getBoolean(ConfigCategory.ASYNC.key("chunk-sending.enable"), asyncChunkSendingEnabled,
-                "Makes chunk sending asynchronous, which can significantly reduce main thread load when many players are loading chunks.");
-            asyncChunkSendingMaxThreads = getInt(ConfigCategory.ASYNC.key("chunk-sending.max-threads"), asyncChunkSendingMaxThreads);
-
-            if (asyncChunkSendingMaxThreads < 0) {
-                asyncChunkSendingMaxThreads = Math.max(maxThreads + asyncChunkSendingMaxThreads, 1);
-            } else if (asyncChunkSendingMaxThreads == 0) {
-                asyncChunkSendingMaxThreads = Math.max(maxThreads / 4, 1);
-            }
-        }
-
         private static void asyncMobSpawning() {
             enableAsyncSpawning = getBoolean(ConfigCategory.ASYNC.key("mob-spawning.enable"), enableAsyncSpawning,
                 "Enables optimization that will offload much of the computational effort involved with spawning new mobs to a different thread.");
-            asyncNaturalSpawn = getBoolean(ConfigCategory.ASYNC.key("mob-spawning.async-natural-spawn"), asyncNaturalSpawn,
-                "Enables offloading of natural spawning to a different thread");
         }
     }
 
@@ -460,18 +469,14 @@ public class DivineConfig {
         public static long chunkDataCacheLimit = 32678L;
         public static int maxViewDistance = 32;
         public static int playerNearChunkDetectionRange = 128;
-        public static ChunkSystemAlgorithm chunkWorkerAlgorithm = ChunkSystemAlgorithm.MOONRISE;
         public static boolean useEuclideanDistanceSquared = true;
         public static boolean endBiomeCacheEnabled = false;
         public static int endBiomeCacheCapacity = 1024;
         public static boolean smoothBedrockLayer = false;
         public static boolean enableDensityFunctionCompiler = false;
-        public static boolean enableStructureLayoutOptimizer = true;
-        public static boolean deduplicateShuffledTemplatePoolElementList = false;
 
         // General optimizations
         public static boolean disableMethodProfiler = true;
-        public static boolean skipUselessSecondaryPoiSensor = true;
         public static boolean clumpOrbs = true;
         public static boolean enableSuffocationOptimization = true;
         public static boolean useCompactBitStorage = false;
@@ -528,13 +533,6 @@ public class DivineConfig {
                 "This value is used in the calculation 'range/16' to get the distance in chunks any player must be to allow the check to pass.",
                 "By default, this range is computed to 8, meaning a player must be within an 8 chunk radius of a chunk position to pass.",
                 "Keep in mind the result is rounded to the nearest whole number.");
-            chunkWorkerAlgorithm = ChunkSystemAlgorithm.valueOf(getString(ConfigCategory.PERFORMANCE.key("chunks.chunk-worker-algorithm"), chunkWorkerAlgorithm.name(),
-                "Algorithm used to determine the number of worker threads for chunk loading and generation.",
-                "",
-                "Available algorithms:",
-                " - MOONRISE: Paper's default algorithm. Conservative approach, uses fewer threads (CPU cores / 2).",
-                " - C2ME: More aggressive thread allocation than MOONRISE. Considers both CPU cores and available memory. May use more threads on high-end systems.",
-                " - C2ME_NEW: Modern C2ME algorithm. Balanced approach between MOONRISE and C2ME. Optimized for current hardware, slightly less aggressive than old C2ME."));
             useEuclideanDistanceSquared = getBoolean(ConfigCategory.PERFORMANCE.key("chunks.use-euclidean-distance-squared"), useEuclideanDistanceSquared,
                 "If enabled, euclidean distance squared for chunk task ordering will be used.");
 
@@ -555,16 +553,6 @@ public class DivineConfig {
                 "datapacks (including vanilla generation) to JVM bytecode to increase",
                 "performance by allowing JVM JIT to better optimize the code.",
                 "All functions provided by vanilla are implemented.");
-            enableStructureLayoutOptimizer = getBoolean(ConfigCategory.PERFORMANCE.key("chunks.experimental.enable-structure-layout-optimizer"), enableStructureLayoutOptimizer,
-                "Enables a port of the mod StructureLayoutOptimizer, which optimizes general Jigsaw structure generation");
-            deduplicateShuffledTemplatePoolElementList = getBoolean(ConfigCategory.PERFORMANCE.key("chunks.experimental.deduplicate-shuffled-template-pool-element-list"), deduplicateShuffledTemplatePoolElementList,
-                "Whether to use an alternative strategy to make structure layouts generate slightly even faster than",
-                "the default optimization this mod has for template pool weights. This alternative strategy works by",
-                "changing the list of pieces that structures collect from the template pool to not have duplicate entries.",
-                "",
-                "This will not break the structure generation, but it will make the structure layout different than",
-                "if this config was off (breaking vanilla seed parity). The cost of speed may be worth it in large",
-                "modpacks where many structure mods are using very high weight values in their template pools.");
 
             if (playerNearChunkDetectionRange < 0) {
                 LOGGER.warn("Invalid player near chunk detection range: {}, resetting to default (128)", playerNearChunkDetectionRange);
@@ -575,7 +563,6 @@ public class DivineConfig {
         private static void optimizationSettings() {
             disableMethodProfiler = getBoolean(ConfigCategory.PERFORMANCE.key("optimizations.disable-method-profiler"), disableMethodProfiler,
                 "Disables the method profiler to save some performance. Mainly used for debugging purposes.");
-            skipUselessSecondaryPoiSensor = getBoolean(ConfigCategory.PERFORMANCE.key("optimizations.skip-useless-secondary-poi-sensor"), skipUselessSecondaryPoiSensor);
             clumpOrbs = getBoolean(ConfigCategory.PERFORMANCE.key("optimizations.clump-orbs"), clumpOrbs,
                 "Clumps experience orbs together to reduce entity count");
             enableSuffocationOptimization = getBoolean(ConfigCategory.PERFORMANCE.key("optimizations.enable-suffocation-optimization"), enableSuffocationOptimization,
@@ -732,18 +719,7 @@ public class DivineConfig {
         // Secure seed
         public static boolean enableSecureSeed = false;
         public static HashingVersion secureSeedHashingVersion = HashingVersion.BLAKE2B;
-
-        // Lag compensation
-        public static boolean lagCompensationEnabled = true;
-        public static boolean blockEntityAcceleration = false;
-        public static boolean blockBreakingAcceleration = true;
-        public static boolean eatingAcceleration = true;
-        public static boolean potionEffectAcceleration = true;
-        public static boolean fluidAcceleration = true;
-        public static boolean pickupAcceleration = true;
-        public static boolean portalAcceleration = true;
-        public static boolean timeAcceleration = true;
-        public static boolean randomTickSpeedAcceleration = true;
+        private static boolean secureSeedLoaded = false;
 
         // Sentry
         public static String sentryDsn = "";
@@ -756,42 +732,39 @@ public class DivineConfig {
 
         public static void load() {
             secureSeed();
-            lagCompensation();
             sentrySettings();
             oldFeatures();
         }
 
         private static void secureSeed() {
-            enableSecureSeed = getBoolean(ConfigCategory.MISC.key("secure-seed.enable"), enableSecureSeed,
+            final boolean enable = getBoolean(ConfigCategory.MISC.key("secure-seed.enable"), enableSecureSeed,
                 "This feature is based on Secure Seed mod by Earthcomputer.",
                 "",
                 "Terrain and biome generation remains the same, but all the ores and structures are generated with 1024-bit seed, instead of the usual 64-bit seed.",
                 "This seed is almost impossible to crack, and there are no weird links between structures.");
 
+            HashingVersion hashingVersion;
             try {
-                secureSeedHashingVersion = HashingVersion.valueOf(getString(ConfigCategory.MISC.key("secure-seed.hashing-version"), secureSeedHashingVersion.toString(),
+                hashingVersion = HashingVersion.valueOf(getString(ConfigCategory.MISC.key("secure-seed.hashing-version"), secureSeedHashingVersion.toString(),
                     "Type of hashing algorithm to use for secure seed.",
                     "Valid values:",
                     " - BLAKE2B: Cryptographically secure, well-tested, and reliable (default)",
                     " - BLAKE3: Faster than BLAKE2b with better security guarantees. Requires jdk.incubator.vector module"));
             } catch (IllegalArgumentException ignore) {
                 LOGGER.warn("Invalid secure seed hashing version: {}, resetting to default (BLAKE2B)", getString(ConfigCategory.MISC.key("secure-seed.hashing-version"), secureSeedHashingVersion.toString()));
-                secureSeedHashingVersion = HashingVersion.BLAKE2B;
+                hashingVersion = HashingVersion.BLAKE2B;
             }
-        }
 
-        private static void lagCompensation() {
-            lagCompensationEnabled = getBoolean(ConfigCategory.MISC.key("lag-compensation.enabled"), lagCompensationEnabled,
-                "Improves the player experience when TPS is low");
-            blockEntityAcceleration = getBoolean(ConfigCategory.MISC.key("lag-compensation.block-entity-acceleration"), blockEntityAcceleration);
-            blockBreakingAcceleration = getBoolean(ConfigCategory.MISC.key("lag-compensation.block-breaking-acceleration"), blockBreakingAcceleration);
-            eatingAcceleration = getBoolean(ConfigCategory.MISC.key("lag-compensation.eating-acceleration"), eatingAcceleration);
-            potionEffectAcceleration = getBoolean(ConfigCategory.MISC.key("lag-compensation.potion-effect-acceleration"), potionEffectAcceleration);
-            fluidAcceleration = getBoolean(ConfigCategory.MISC.key("lag-compensation.fluid-acceleration"), fluidAcceleration);
-            pickupAcceleration = getBoolean(ConfigCategory.MISC.key("lag-compensation.pickup-acceleration"), pickupAcceleration);
-            portalAcceleration = getBoolean(ConfigCategory.MISC.key("lag-compensation.portal-acceleration"), portalAcceleration);
-            timeAcceleration = getBoolean(ConfigCategory.MISC.key("lag-compensation.time-acceleration"), timeAcceleration);
-            randomTickSpeedAcceleration = getBoolean(ConfigCategory.MISC.key("lag-compensation.random-tick-speed-acceleration"), randomTickSpeedAcceleration);
+            // world options and generated chunks are bound to the boot-time values
+            if (secureSeedLoaded) {
+                if (enable != enableSecureSeed || hashingVersion != secureSeedHashingVersion) {
+                    LOGGER.warn("Secure seed settings only change on restart");
+                }
+                return;
+            }
+            secureSeedLoaded = true;
+            enableSecureSeed = enable;
+            secureSeedHashingVersion = hashingVersion;
         }
 
         private static void sentrySettings() {
@@ -820,8 +793,6 @@ public class DivineConfig {
         public static boolean disableDisconnectSpam = false;
         public static boolean dontRespondPingBeforeStart = true;
         public static boolean sendSpectatorChangePacket = true;
-        public static boolean playerProfileResultCachingEnabled = true;
-        public static int playerProfileResultCachingTimeout = 1440;
 
         // No chat reports
         public static boolean noChatReportsEnabled = false;
@@ -858,11 +829,6 @@ public class DivineConfig {
                 "Prevents the server from responding to pings before the server is fully booted.");
             sendSpectatorChangePacket = getBoolean(ConfigCategory.NETWORK.key("general.send-spectator-change-packet"), sendSpectatorChangePacket,
                 "When disabled, tab list will not show that the player have entered the spectator mode. Otherwise, it will act as normal spectator change packet.");
-
-            playerProfileResultCachingEnabled = getBoolean(ConfigCategory.NETWORK.key("player-profile-result-caching.enabled"), playerProfileResultCachingEnabled,
-                "Enables caching of player profile results on first join.");
-            playerProfileResultCachingTimeout = getInt(ConfigCategory.NETWORK.key("player-profile-result-caching.timeout"), playerProfileResultCachingTimeout,
-                "The amount of time in minutes to cache player profile results.");
         }
 
         private static void noChatReports() {

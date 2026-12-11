@@ -72,7 +72,7 @@
      }
  }
  val log4jPlugins = sourceSets.create("log4jPlugins") {
-@@ -154,10 +_,22 @@
+@@ -154,10 +_,21 @@
  }
  
  dependencies {
@@ -87,7 +87,6 @@
 +    implementation("at.yawk.lz4:lz4-java:1.10.1")
 +    implementation("net.openhft:zero-allocation-hashing:0.16")
 +    implementation("org.agrona:agrona:2.2.4")
-+    implementation("net.objecthunter:exp4j:0.4.8")
 +    // DivineMC end - Dependencies
 +
      implementation("ca.spottedleaf:concurrentutil:0.0.8")

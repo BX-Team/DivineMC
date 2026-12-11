@@ -31,6 +31,7 @@ public final class AsyncPath extends Path {
     private static volatile long lastWarnMillis = System.currentTimeMillis();
 
     private volatile boolean ready = false;
+    private volatile boolean failed = false;
 
     private final ArrayList<Consumer<Path>> postProcessingCallbacks = new ArrayList<>(0);
     private final Set<BlockPos> targetPositions;
@@ -78,7 +79,8 @@ public final class AsyncPath extends Path {
                 if (throwable instanceof TimeoutException) {
                     LOGGER.warn("Async pathfinding timed out after 60 seconds", throwable);
                 } else {
-                    LOGGER.warn("Error during async pathfinding", throwable);
+                    LOGGER.warn("Error during async pathfinding, computing on the tick thread", throwable);
+                    this.failed = true;
                 }
                 return null;
             });
@@ -130,6 +132,11 @@ public final class AsyncPath extends Path {
         Path computed = this.computedPath;
         if (computed != null) {
             complete(computed);
+            return true;
+        }
+
+        if (this.failed) {
+            process();
             return true;
         }
 

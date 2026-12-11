@@ -1,0 +1,298 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: NONPLAYT <76615486+NONPLAYT@users.noreply.github.com>
+Date: Wed, 19 Mar 2025 23:24:32 +0300
+Subject: [PATCH] Pufferfish: Optimize mob spawning
+
+Original license: GPL v3
+Original project: https://github.com/pufferfish-gg/Pufferfish
+
+This patch reduces the main-thread impact of mob spawning by moving spawning work to other threads
+
+diff --git a/ca/spottedleaf/moonrise/common/misc/NearbyPlayers.java b/ca/spottedleaf/moonrise/common/misc/NearbyPlayers.java
+index 1b8193587814225c2ef2c5d9e667436eb50ff6c5..c88b858d205b524534bf1ba78591fcc8f33025c5 100644
+--- a/ca/spottedleaf/moonrise/common/misc/NearbyPlayers.java
++++ b/ca/spottedleaf/moonrise/common/misc/NearbyPlayers.java
+@@ -72,7 +72,21 @@ public final class NearbyPlayers {
+         this.world = world;
+     }
+ 
++    private final Object asyncSpawnLock = org.bxteam.divinemc.config.DivineConfig.AsyncCategory.enableAsyncSpawning ? new Object() : null; // DivineMC - Pufferfish: Optimize mob spawning - the async spawn pass reads these maps off the level's thread
++
+     public void addPlayer(final ServerPlayer player) {
++        // DivineMC start - Pufferfish: Optimize mob spawning
++        if (this.asyncSpawnLock != null) {
++            synchronized (this.asyncSpawnLock) {
++                this.addPlayer0(player);
++            }
++            return;
++        }
++        this.addPlayer0(player);
++    }
++
++    private void addPlayer0(final ServerPlayer player) {
++        // DivineMC end - Pufferfish: Optimize mob spawning
+         final TrackedPlayer[] newTrackers = new TrackedPlayer[TOTAL_MAP_TYPES];
+         if (this.players.putIfAbsent(player, newTrackers) != null) {
+             throw new IllegalStateException("Already have player " + player);
+@@ -90,6 +104,18 @@ public final class NearbyPlayers {
+     }
+ 
+     public void removePlayer(final ServerPlayer player) {
++        // DivineMC start - Pufferfish: Optimize mob spawning
++        if (this.asyncSpawnLock != null) {
++            synchronized (this.asyncSpawnLock) {
++                this.removePlayer0(player);
++            }
++            return;
++        }
++        this.removePlayer0(player);
++    }
++
++    private void removePlayer0(final ServerPlayer player) {
++        // DivineMC end - Pufferfish: Optimize mob spawning
+         final TrackedPlayer[] players = this.players.remove(player);
+         if (players == null) {
+             return; // May be called during teleportation before the player is actually placed
+@@ -111,6 +137,18 @@ public final class NearbyPlayers {
+     }
+ 
+     public void tickPlayer(final ServerPlayer player) {
++        // DivineMC start - Pufferfish: Optimize mob spawning
++        if (this.asyncSpawnLock != null) {
++            synchronized (this.asyncSpawnLock) {
++                this.tickPlayer0(player);
++            }
++            return;
++        }
++        this.tickPlayer0(player);
++    }
++
++    private void tickPlayer0(final ServerPlayer player) {
++        // DivineMC end - Pufferfish: Optimize mob spawning
+         final TrackedPlayer[] players = this.players.get(player);
+         if (players == null) {
+             throw new IllegalStateException("Don't have player " + player);
+@@ -126,6 +164,12 @@ public final class NearbyPlayers {
+         players[NearbyMapType.SPAWN_RANGE.ordinal()].update(chunk.x, chunk.z, ChunkTickConstants.PLAYER_SPAWN_TRACK_RANGE); // Moonrise - chunk tick iteration
+     }
+ 
++    // DivineMC start - Pufferfish: Optimize mob spawning
++    public Object asyncSpawnLock() {
++        return this.asyncSpawnLock;
++    }
++    // DivineMC end - Pufferfish: Optimize mob spawning
++
+     public TrackedChunk getChunk(final ChunkPos pos) {
+         return this.byChunk.get(CoordinateUtils.getChunkKey(pos));
+     }
+diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
+index 15c32afa9d12e1061b0f5b966ac6379fbf955b6f..60ee0104127cb09f505250ff5854fc146d5d3e64 100644
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -309,6 +309,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+     public static final long SERVER_INIT = System.nanoTime(); // Paper - Lag compensation
+     public boolean lagging = false; // Purpur - Lagging threshold
+     protected boolean upnp = false; // Purpur - UPnP Port Forwarding
++    public gg.pufferfish.pufferfish.util.AsyncExecutor mobSpawnExecutor = new gg.pufferfish.pufferfish.util.AsyncExecutor("Mob Spawning"); // DivineMC - Pufferfish: Optimize mob spawning
+     // Paper start - improve tick loop
+     public final ca.spottedleaf.moonrise.common.time.TickData tickTimes1s  = new ca.spottedleaf.moonrise.common.time.TickData(java.util.concurrent.TimeUnit.SECONDS.toNanos(1L));
+     public final ca.spottedleaf.moonrise.common.time.TickData tickTimes5s  = new ca.spottedleaf.moonrise.common.time.TickData(java.util.concurrent.TimeUnit.SECONDS.toNanos(5L));
+diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
+index 24be350c6bc97be8d5173e9b6fafe3cdd64e62ee..b811b0b52573719343a85ceeb878a1874050c0f3 100644
+--- a/net/minecraft/server/dedicated/DedicatedServer.java
++++ b/net/minecraft/server/dedicated/DedicatedServer.java
+@@ -442,7 +442,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
+ 
+             org.purpurmc.purpur.task.BossBarTask.startAll(); // Purpur - Implement TPSBar
+             if (org.purpurmc.purpur.PurpurConfig.beeCountPayload) org.purpurmc.purpur.task.BeehiveTask.instance().register(); // Purpur - Give bee counts in beehives to Purpur clients
+-
++            if (org.bxteam.divinemc.config.DivineConfig.AsyncCategory.enableAsyncSpawning) mobSpawnExecutor.start(); // DivineMC - Pufferfish: Optimize mob spawning
+             this.notificationManager().serverStarted();
+             return true;
+         }
+diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
+index 3fe3d6f49d593326274ea034adb6884d7c0a2a99..d347d05a254b6eb36caca90f3a2b828c57336ffb 100644
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -252,6 +252,19 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+         if (!this.level.paperConfig().entities.spawning.perPlayerMobSpawns) {
+             return;
+         }
++        // DivineMC start - Pufferfish: Optimize mob spawning
++        final Object asyncSpawnLock = this.level.moonrise$getNearbyPlayers().asyncSpawnLock();
++        if (asyncSpawnLock != null) {
++            synchronized (asyncSpawnLock) {
++                this.updatePlayerMobTypeMap0(entity);
++            }
++            return;
++        }
++        this.updatePlayerMobTypeMap0(entity);
++    }
++
++    private void updatePlayerMobTypeMap0(final Entity entity) {
++        // DivineMC end - Pufferfish: Optimize mob spawning
+ 
+         final int index = entity.getType().getCategory().ordinal();
+         final ca.spottedleaf.moonrise.common.list.ReferenceList<ServerPlayer> inRange =
+@@ -850,6 +863,18 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+     }
+ 
+     public List<ServerPlayer> getPlayersCloseForSpawning(ChunkPos chunkPos) {
++        // DivineMC start - Pufferfish: Optimize mob spawning
++        final Object asyncSpawnLock = this.level.moonrise$getNearbyPlayers().asyncSpawnLock();
++        if (asyncSpawnLock != null) {
++            synchronized (asyncSpawnLock) {
++                return this.getPlayersCloseForSpawning0(chunkPos);
++            }
++        }
++        return this.getPlayersCloseForSpawning0(chunkPos);
++    }
++
++    private List<ServerPlayer> getPlayersCloseForSpawning0(ChunkPos chunkPos) {
++        // DivineMC end - Pufferfish: Optimize mob spawning
+         // Paper start - chunk tick iteration optimisation
+         final ca.spottedleaf.moonrise.common.list.ReferenceList<ServerPlayer> players = ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getNearbyPlayers().getPlayers(
+             chunkPos, ca.spottedleaf.moonrise.common.misc.NearbyPlayers.NearbyMapType.SPAWN_RANGE
+diff --git a/net/minecraft/server/level/ServerChunkCache.java b/net/minecraft/server/level/ServerChunkCache.java
+index 5c96bec400e3bf2ec01b00aeb734f8f19185f98f..a17a46a481121c42730c0a370dbbed9ba3d282e7 100644
+--- a/net/minecraft/server/level/ServerChunkCache.java
++++ b/net/minecraft/server/level/ServerChunkCache.java
+@@ -76,6 +76,10 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+     private final Set<ChunkHolder> chunkHoldersToBroadcast = new ReferenceOpenHashSet<>();
+     @VisibleForDebug
+     private NaturalSpawner.@Nullable SpawnState lastSpawnState;
++    // DivineMC start - Pufferfish: Optimize mob spawning
++    public boolean firstRunSpawnCounts = true;
++    public final java.util.concurrent.atomic.AtomicBoolean spawnCountsReady = new java.util.concurrent.atomic.AtomicBoolean(false);
++    // DivineMC end - Pufferfish: Optimize mob spawning
+     // Paper start
+     public final ca.spottedleaf.concurrentutil.map.ConcurrentLong2ReferenceChainedHashTable<net.minecraft.world.level.chunk.LevelChunk> fullChunks = new ca.spottedleaf.concurrentutil.map.ConcurrentLong2ReferenceChainedHashTable<>();
+     public int getFullChunksCount() {
+@@ -511,6 +515,47 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+             this.broadcastChangedChunks(profilerFiller);
+             profilerFiller.pop();
+         }
++
++        // DivineMC start - Pufferfish: Optimize mob spawning
++        if (org.bxteam.divinemc.config.DivineConfig.AsyncCategory.enableAsyncSpawning) {
++            for (ServerPlayer player : this.level.players) {
++                for (int ii = 0; ii < ServerPlayer.MOBCATEGORY_TOTAL_ENUMS; ii++) {
++                    player.mobCounts[ii] = 0;
++
++                    int newBackoff = Math.max(0, player.mobBackoffCounts[ii] - 1);
++                    player.mobBackoffCounts[ii] = newBackoff;
++                }
++            }
++
++            if (firstRunSpawnCounts) {
++                firstRunSpawnCounts = false;
++                spawnCountsReady.set(true);
++            }
++
++            if (spawnCountsReady.getAndSet(false)) {
++                net.minecraft.server.MinecraftServer.getServer().mobSpawnExecutor.submit(() -> {
++                    int mapped = distanceManager.getNaturalSpawnChunkCount();
++                    ca.spottedleaf.moonrise.common.list.IteratorSafeOrderedReferenceSet.Iterator<Entity> objectiterator = level.entityTickList.entities.iterator(ca.spottedleaf.moonrise.common.list.IteratorSafeOrderedReferenceSet.ITERATOR_FLAG_SEE_ADDITIONS);
++
++                    try {
++                        gg.pufferfish.pufferfish.util.IterableWrapper<Entity> wrappedIterator = new gg.pufferfish.pufferfish.util.IterableWrapper<>(objectiterator);
++                        LocalMobCapCalculator mobCapCalculator = !level.paperConfig().entities.spawning.perPlayerMobSpawns ? new LocalMobCapCalculator(chunkMap) : null;
++
++                        lastSpawnState = NaturalSpawner.createState(
++                            mapped,
++                            wrappedIterator,
++                            ServerChunkCache.this::getFullChunk,
++                            mobCapCalculator,
++                            level.paperConfig().entities.spawning.perPlayerMobSpawns
++                        );
++                    } finally {
++                        objectiterator.finishedIterating();
++                    }
++                    spawnCountsReady.set(true);
++                });
++            }
++        }
++        // DivineMC end - Pufferfish: Optimize mob spawning
+     }
+ 
+     private void broadcastChangedChunks(ProfilerFiller profiler) {
+@@ -532,27 +577,31 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+         int naturalSpawnChunkCount = this.distanceManager.getNaturalSpawnChunkCount();
+         // Paper start - Optional per player mob spawns
+         NaturalSpawner.SpawnState spawnState;
++        // DivineMC start - Pufferfish: Optimize mob spawning
+         if ((this.spawnFriendlies || this.spawnEnemies) && this.level.paperConfig().entities.spawning.perPlayerMobSpawns) { // don't count mobs when animals and monsters are disabled
+-            // re-set mob counts
+-            for (ServerPlayer player : this.level.players) {
+-                // Paper start - per player mob spawning backoff
+-                for (int ii = 0; ii < ServerPlayer.MOBCATEGORY_TOTAL_ENUMS; ii++) {
+-                    player.mobCounts[ii] = 0;
+-
+-                    int newBackoff = player.mobBackoffCounts[ii] - 1; // TODO make configurable bleed // TODO use nonlinear algorithm?
+-                    if (newBackoff < 0) {
+-                        newBackoff = 0;
++            if (!org.bxteam.divinemc.config.DivineConfig.AsyncCategory.enableAsyncSpawning) {
++                // re-set mob counts
++                for (ServerPlayer player : this.level.players) {
++                    // Paper start - per player mob spawning backoff
++                    for (int ii = 0; ii < ServerPlayer.MOBCATEGORY_TOTAL_ENUMS; ii++) {
++                        player.mobCounts[ii] = 0;
++
++                        int newBackoff = player.mobBackoffCounts[ii] - 1; // TODO make configurable bleed // TODO use nonlinear algorithm?
++                        if (newBackoff < 0) {
++                            newBackoff = 0;
++                        }
++                        player.mobBackoffCounts[ii] = newBackoff;
+                     }
+-                    player.mobBackoffCounts[ii] = newBackoff;
++                    // Paper end - per player mob spawning backoff
+                 }
+-                // Paper end - per player mob spawning backoff
++                lastSpawnState = NaturalSpawner.createState(naturalSpawnChunkCount, this.level.getAllEntities(), this::getFullChunk, new LocalMobCapCalculator(this.chunkMap), true);
+             }
+-            spawnState = NaturalSpawner.createState(naturalSpawnChunkCount, this.level.getAllEntities(), this::getFullChunk, null, true);
+         } else {
+-            spawnState = NaturalSpawner.createState(naturalSpawnChunkCount, this.level.getAllEntities(), this::getFullChunk, !this.level.paperConfig().entities.spawning.perPlayerMobSpawns ? new LocalMobCapCalculator(this.chunkMap) : null, false);
++            lastSpawnState = NaturalSpawner.createState(naturalSpawnChunkCount, this.level.getAllEntities(), this::getFullChunk, new LocalMobCapCalculator(this.chunkMap), false);
++            spawnCountsReady.set(true);
+         }
++        // DivineMC end - Pufferfish: Optimize mob spawning
+         // Paper end - Optional per player mob spawns
+-        this.lastSpawnState = spawnState;
+         boolean flag = this.level.getGameRules().get(GameRules.SPAWN_MOBS) && !this.level.players().isEmpty(); // CraftBukkit
+         int i = this.level.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
+         List<MobCategory> filteredSpawningCategories;
+@@ -566,7 +615,7 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+             }
+             // Paper end - PlayerNaturallySpawnCreaturesEvent
+             boolean flag1 = this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) != 0L && this.level.getGameTime() % this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) == 0L; // CraftBukkit
+-            filteredSpawningCategories = NaturalSpawner.getFilteredSpawningCategories(spawnState, this.spawnFriendlies, this.spawnEnemies, flag1, this.level); // CraftBukkit
++            filteredSpawningCategories = NaturalSpawner.getFilteredSpawningCategories(lastSpawnState, this.spawnFriendlies, this.spawnEnemies, flag1, this.level); // CraftBukkit // DivineMC - Pufferfish: Optimize mob spawning
+         } else {
+             filteredSpawningCategories = List.of();
+         }
+@@ -584,7 +633,7 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+             profiler.popPush("tickSpawningChunks");
+ 
+             for (LevelChunk levelChunk : list) {
+-                this.tickSpawningChunk(levelChunk, timeInhabited, filteredSpawningCategories, spawnState);
++                this.tickSpawningChunk(levelChunk, timeInhabited, filteredSpawningCategories, lastSpawnState); // DivineMC - Pufferfish: Optimize mob spawning
+             }
+         } finally {
+             list.clear();
+@@ -607,11 +656,11 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+             this.level.tickThunder(chunk);
+         }
+ 
+-        if (!spawnCategories.isEmpty()) {
+-            if (this.level.getWorldBorder().isWithinBounds(pos)) { // Paper - rewrite chunk system
+-                NaturalSpawner.spawnForChunk(this.level, chunk, spawnState, spawnCategories);
+-            }
++        // DivineMC start - Pufferfish: Optimize mob spawning
++        if (!spawnCategories.isEmpty() && this.level.getWorldBorder().isWithinBounds(pos) && (!org.bxteam.divinemc.config.DivineConfig.AsyncCategory.enableAsyncSpawning || spawnCountsReady.get())) { // Paper - rewrite chunk system
++            NaturalSpawner.spawnForChunk(this.level, chunk, spawnState, spawnCategories);
+         }
++        // DivineMC end - Pufferfish: Optimize mob spawning
+     }
+ 
+     private void getFullChunk(long chunkPos, Consumer<LevelChunk> fullChunkGetter) {

@@ -23,15 +23,6 @@ public class ExecutorShutdown {
             } catch (InterruptedException ignored) { }
         }
 
-        if (AsyncChunkSend.POOL != null) {
-            LOGGER.info("Shutting down async chunk send executor...");
-            AsyncChunkSend.POOL.shutdown();
-
-            try {
-                AsyncChunkSend.POOL.awaitTermination(10L, TimeUnit.SECONDS);
-            } catch (InterruptedException ignored) { }
-        }
-
         if (ParallelEntityTracker.TRACKER_EXECUTOR != null) {
             LOGGER.info("Shutting down parallel entity tracker executor...");
             ParallelEntityTracker.TRACKER_EXECUTOR.shutdown();

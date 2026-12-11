@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: NONPLAYT <nonplay@bxteam.org>
+Date: Fri, 11 Dec 2026 03:22:18 +0300
+Subject: [PATCH] lithium: long_jump_weighted_choice
+
+This patch is based on the following mixins:
+* "net/caffeinemc/mods/lithium/mixin/ai/task/run/long_jump_weighted_choice/LongJumpToRandomPosMixin.java"
+By: 2No2Name <2No2Name@web.de>
+As part of: Lithium (https://github.com/CaffeineMC/lithium)
+Licensed under: LGPL-3.0 (https://www.gnu.org/licenses/lgpl-3.0.html)
+
+diff --git a/net/minecraft/world/entity/ai/behavior/LongJumpToRandomPos.java b/net/minecraft/world/entity/ai/behavior/LongJumpToRandomPos.java
+index e6b9bcf3bf4e476be58830156a194557b76ae3f4..c1662e370be2896061cc5cfeeeb45d30c0a5ea6f 100644
+--- a/net/minecraft/world/entity/ai/behavior/LongJumpToRandomPos.java
++++ b/net/minecraft/world/entity/ai/behavior/LongJumpToRandomPos.java
+@@ -118,6 +118,12 @@ public class LongJumpToRandomPos<E extends Mob> extends Behavior<E> {
+         int x = blockPos.getX();
+         int y = blockPos.getY();
+         int z = blockPos.getZ();
++        // DivineMC start - lithium: long_jump_weighted_choice
++        if (this.maxLongJumpWidth < 128 && this.maxLongJumpHeight < 128) {
++            this.jumpCandidates = net.caffeinemc.mods.lithium.common.util.collections.LongJumpChoiceList.forCenter(blockPos, (byte) this.maxLongJumpWidth, (byte) this.maxLongJumpHeight);
++            return;
++        }
++        // DivineMC end - lithium: long_jump_weighted_choice
+         this.jumpCandidates = BlockPos.betweenClosedStream(
+                 x - this.maxLongJumpWidth,
+                 y - this.maxLongJumpHeight,
+@@ -173,12 +179,25 @@ public class LongJumpToRandomPos<E extends Mob> extends Behavior<E> {
+         }
+     }
+ 
++    // DivineMC start - lithium: long_jump_weighted_choice
+     protected Optional<LongJumpToRandomPos.PossibleJump> getJumpCandidate(ServerLevel level) {
+-        Optional<LongJumpToRandomPos.PossibleJump> randomItem = WeightedRandom.getRandomItem(
+-            level.random, this.jumpCandidates, LongJumpToRandomPos.PossibleJump::weight
+-        );
+-        randomItem.ifPresent(this.jumpCandidates::remove);
+-        return randomItem;
++        Optional<LongJumpToRandomPos.PossibleJump> optional = getRandomFast(level.random, this.jumpCandidates);
++        skipRemoveIfAlreadyRemoved(optional, this.jumpCandidates::remove);
++        return optional;
++    }
++
++    private Optional<LongJumpToRandomPos.PossibleJump> getRandomFast(net.minecraft.util.RandomSource random, List<LongJumpToRandomPos.PossibleJump> pool) {
++        if (pool instanceof net.caffeinemc.mods.lithium.common.util.collections.LongJumpChoiceList longJumpChoiceList) {
++            return Optional.ofNullable(longJumpChoiceList.removeRandomWeightedByDistanceSq(random));
++        } else {
++            return WeightedRandom.getRandomItem(random, pool, LongJumpToRandomPos.PossibleJump::weight);
++        }
++    }
++
++    private void skipRemoveIfAlreadyRemoved(Optional<LongJumpToRandomPos.PossibleJump> result, java.util.function.Consumer<? super net.minecraft.world.entity.ai.behavior.LongJumpToRandomPos.PossibleJump> removeAction) {
++        if (!(this.jumpCandidates instanceof net.caffeinemc.mods.lithium.common.util.collections.LongJumpChoiceList)) {
++            result.ifPresent(removeAction);
++        }
+     }
+ 
+     private boolean isAcceptableLandingPosition(ServerLevel level, E entity, BlockPos pos) {

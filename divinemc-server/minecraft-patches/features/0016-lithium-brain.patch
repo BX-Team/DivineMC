@@ -1,0 +1,321 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: NONPLAYT <nonplay@bxteam.org>
+Date: Fri, 11 Dec 2026 03:22:18 +0300
+Subject: [PATCH] lithium: brain
+
+This patch is based on the following mixins:
+* "net/caffeinemc/mods/lithium/mixin/collections/brain/BrainMixin.java"
+* "net/caffeinemc/mods/lithium/mixin/ai/task/launch/BrainMixin.java"
+* "net/caffeinemc/mods/lithium/mixin/ai/task/memory_changes/BehaviorMixin.java"
+* "net/caffeinemc/mods/lithium/mixin/ai/task/memory_changes/BrainMixin.java"
+By: 2No2Name <2No2Name@web.de>
+As part of: Lithium (https://github.com/CaffeineMC/lithium)
+Licensed under: LGPL-3.0 (https://www.gnu.org/licenses/lgpl-3.0.html)
+
+diff --git a/net/minecraft/world/entity/ai/Brain.java b/net/minecraft/world/entity/ai/Brain.java
+index 89a8d428d0fd3ca609455274685caab68c101975..218f5fbcf90472f97c65b1c8f18c957f22fb2bb7 100644
+--- a/net/minecraft/world/entity/ai/Brain.java
++++ b/net/minecraft/world/entity/ai/Brain.java
+@@ -47,16 +47,75 @@ public class Brain<E extends LivingEntity> {
+     static final Logger LOGGER = LogUtils.getLogger();
+     private final Supplier<Codec<Brain<E>>> codec;
+     private static final int SCHEDULE_UPDATE_DELAY = 20;
+-    private final Map<MemoryModuleType<?>, Optional<? extends ExpirableValue<?>>> memories = Maps.newHashMap();
+-    public final Map<SensorType<? extends Sensor<? super E>>, Sensor<? super E>> sensors = Maps.newLinkedHashMap();
++    // DivineMC start - lithium: brain
++    private Map<MemoryModuleType<?>, Optional<? extends ExpirableValue<?>>> memories = Maps.newConcurrentMap();
++    public Map<SensorType<? extends Sensor<? super E>>, Sensor<? super E>> sensors = Maps.newLinkedHashMap();
+     private final Map<Integer, Map<Activity, Set<BehaviorControl<? super E>>>> availableBehaviorsByPriority = Maps.newTreeMap();
+     private @Nullable EnvironmentAttribute<Activity> schedule;
+-    private final Map<Activity, Set<Pair<MemoryModuleType<?>, MemoryStatus>>> activityRequirements = Maps.newHashMap();
++    private Map<Activity, Set<Pair<MemoryModuleType<?>, MemoryStatus>>> activityRequirements = Maps.newHashMap();
++    // DivineMC end - lithium: brain
+     private final Map<Activity, Set<MemoryModuleType<?>>> activityMemoriesToEraseWhenStopped = Maps.newHashMap();
+     private Set<Activity> coreActivities = Sets.newHashSet();
+     private final Set<Activity> activeActivities = Sets.newHashSet();
+     private Activity defaultActivity = Activity.IDLE;
+     private long lastScheduleUpdate = -9999L;
++    // DivineMC start - lithium: brain
++    private java.util.ArrayList<net.minecraft.world.entity.ai.behavior.BehaviorControl<? super E>> possibleTasks;
++    private net.caffeinemc.mods.lithium.common.util.collections.MaskedList<net.minecraft.world.entity.ai.behavior.BehaviorControl<? super E>> runningTasks;
++
++    private void onTasksChanged() {
++        this.runningTasks = null;
++        this.onPossibleActivitiesChanged();
++    }
++
++    private void onPossibleActivitiesChanged() {
++        this.possibleTasks = null;
++    }
++
++    private void initPossibleTasks() {
++        this.possibleTasks = new java.util.ArrayList<>();
++        for (Map<Activity, Set<BehaviorControl<? super E>>> map : this.availableBehaviorsByPriority.values()) {
++            for (Map.Entry<Activity, Set<BehaviorControl<? super E>>> entry : map.entrySet()) {
++                Activity activity = entry.getKey();
++                if (!this.activeActivities.contains(activity)) {
++                    continue;
++                }
++                Set<BehaviorControl<? super E>> set = entry.getValue();
++                for (BehaviorControl<? super E> task : set) {
++                    //noinspection UseBulkOperation
++                    this.possibleTasks.add(task);
++                }
++            }
++        }
++    }
++
++    private java.util.ArrayList<net.minecraft.world.entity.ai.behavior.BehaviorControl<? super E>> getPossibleTasks() {
++        if (this.possibleTasks == null) {
++            this.initPossibleTasks();
++        }
++        return this.possibleTasks;
++    }
++
++    private net.caffeinemc.mods.lithium.common.util.collections.MaskedList<net.minecraft.world.entity.ai.behavior.BehaviorControl<? super E>> getCurrentlyRunningTasks() {
++        if (this.runningTasks == null) {
++            this.initCurrentlyRunningTasks();
++        }
++        return this.runningTasks;
++    }
++
++    private void initCurrentlyRunningTasks() {
++        net.caffeinemc.mods.lithium.common.util.collections.MaskedList<net.minecraft.world.entity.ai.behavior.BehaviorControl<? super E>> list = new net.caffeinemc.mods.lithium.common.util.collections.MaskedList<>(new ObjectArrayList<>(), false);
++
++        for (Map<Activity, Set<BehaviorControl<? super E>>> map : this.availableBehaviorsByPriority.values()) {
++            for (Set<BehaviorControl<? super E>> set : map.values()) {
++                for (BehaviorControl<? super E> task : set) {
++                    list.addOrSet(task, task.getStatus() == Behavior.Status.RUNNING);
++                }
++            }
++        }
++        this.runningTasks = list;
++    }
++    // DivineMC end - lithium: brain
+ 
+     public static <E extends LivingEntity> Brain.Provider<E> provider(
+         Collection<? extends MemoryModuleType<?>> memoryTypes, Collection<? extends SensorType<? extends Sensor<? super E>>> sensorTypes
+@@ -148,6 +207,12 @@ public class Brain<E extends LivingEntity> {
+         for (Brain.MemoryValue<?> memoryValue : memoryValues) {
+             memoryValue.setMemoryInternal(this);
+         }
++        // DivineMC start - lithium: brain
++        this.onTasksChanged();
++        this.memories = new it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap<>(this.memories);
++        this.sensors = new it.unimi.dsi.fastutil.objects.Reference2ReferenceLinkedOpenHashMap<>(this.sensors);
++        this.activityRequirements = new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>(this.activityRequirements);
++        // DivineMC end - lithium: brain
+     }
+ 
+     public <T> DataResult<T> serializeStart(DynamicOps<T> ops) {
+@@ -163,10 +228,12 @@ public class Brain<E extends LivingEntity> {
+     }
+ 
+     public void clearMemories() {
++        this.memoryModCount++; // DivineMC - lithium: brain - HappyGhast keeps ticking this brain after clearing it
+         this.memories.keySet().forEach(memoryModuleType -> this.memories.put((MemoryModuleType<?>)memoryModuleType, Optional.empty()));
+     }
+ 
+     public <U> void eraseMemory(MemoryModuleType<U> type) {
++        if (!this.memories.containsKey(type)) return; // DivineMC - lithium: brain
+         this.setMemory(type, Optional.empty());
+     }
+ 
+@@ -182,16 +249,33 @@ public class Brain<E extends LivingEntity> {
+         this.setMemoryInternal(memoryType, memory.map(ExpirableValue::of));
+     }
+ 
++    // DivineMC start - lithium: brain
+     <U> void setMemoryInternal(MemoryModuleType<U> memoryType, Optional<? extends ExpirableValue<?>> memory) {
++        if (memory.isPresent() && this.isEmptyCollection(memory.get().getValue())) {
++            this.eraseMemory(memoryType);
++            return;
++        }
++
+         if (this.memories.containsKey(memoryType)) {
+-            if (memory.isPresent() && this.isEmptyCollection(memory.get().getValue())) {
+-                this.eraseMemory(memoryType);
+-            } else {
+-                this.memories.put(memoryType, memory);
+-            }
++            this.increaseMemoryModificationCount(this.memories, memoryType, memory);
+         }
+     }
+ 
++    private long memoryModCount = 1;
++
++    public long getMemoryModCount() {
++        return memoryModCount;
++    }
++
++    private <T, A> Object increaseMemoryModificationCount(Map<T, A> map, T key, A newValue) {
++        Object oldValue = map.put(key, newValue);
++        if (oldValue == null || ((Optional<?>) oldValue).isPresent() != ((Optional<?>) newValue).isPresent()) {
++            this.memoryModCount++;
++        }
++        return oldValue;
++    }
++    // DivineMC end - lithium: brain
++
+     public <U> Optional<U> getMemory(MemoryModuleType<U> type) {
+         Optional<? extends ExpirableValue<?>> optional = this.memories.get(type);
+         if (optional == null) {
+@@ -248,19 +332,7 @@ public class Brain<E extends LivingEntity> {
+     @Deprecated
+     @VisibleForDebug
+     public List<BehaviorControl<? super E>> getRunningBehaviors() {
+-        List<BehaviorControl<? super E>> list = new ObjectArrayList<>();
+-
+-        for (Map<Activity, Set<BehaviorControl<? super E>>> map : this.availableBehaviorsByPriority.values()) {
+-            for (Set<BehaviorControl<? super E>> set : map.values()) {
+-                for (BehaviorControl<? super E> behaviorControl : set) {
+-                    if (behaviorControl.getStatus() == Behavior.Status.RUNNING) {
+-                        list.add(behaviorControl);
+-                    }
+-                }
+-            }
+-        }
+-
+-        return list;
++        return this.getCurrentlyRunningTasks(); // DivineMC - lithium: brain
+     }
+ 
+     public void useDefaultActivity() {
+@@ -291,6 +363,7 @@ public class Brain<E extends LivingEntity> {
+             this.activeActivities.clear();
+             this.activeActivities.addAll(this.coreActivities);
+             this.activeActivities.add(activity);
++            this.onPossibleActivitiesChanged(); // DivineMC - lithium: brain
+         }
+     }
+ 
+@@ -380,11 +453,13 @@ public class Brain<E extends LivingEntity> {
+                 .computeIfAbsent(activity, activity1 -> Sets.newLinkedHashSet())
+                 .add((BehaviorControl<? super E>)pair.getSecond());
+         }
++        this.onTasksChanged(); // DivineMC - lithium: brain
+     }
+ 
+     @VisibleForTesting
+     public void removeAllBehaviors() {
+         this.availableBehaviorsByPriority.clear();
++        this.onTasksChanged(); // DivineMC - lithium: brain
+     }
+ 
+     public boolean isActive(Activity activity) {
+@@ -401,6 +476,7 @@ public class Brain<E extends LivingEntity> {
+             }
+         }
+ 
++        brain.memoryModCount = this.memoryModCount + 1; // DivineMC - lithium: brain
+         return brain;
+     }
+ 
+@@ -435,31 +511,38 @@ public class Brain<E extends LivingEntity> {
+ 
+         for (BehaviorControl<? super E> behaviorControl : this.getRunningBehaviors()) {
+             behaviorControl.doStop(level, owner, gameTime);
++            // DivineMC start - lithium: brain
++            if (this.runningTasks != null) {
++                this.runningTasks.setVisible(behaviorControl, false);
++            }
++            // DivineMC end - lithium: brain
+         }
+     }
+ 
++    // DivineMC start - lithium: brain
+     private void startEachNonRunningBehavior(ServerLevel level, E entity) {
+-        long gameTime = level.getGameTime();
+-
+-        for (Map<Activity, Set<BehaviorControl<? super E>>> map : this.availableBehaviorsByPriority.values()) {
+-            for (Entry<Activity, Set<BehaviorControl<? super E>>> entry : map.entrySet()) {
+-                Activity activity = entry.getKey();
+-                if (this.activeActivities.contains(activity)) {
+-                    for (BehaviorControl<? super E> behaviorControl : entry.getValue()) {
+-                        if (behaviorControl.getStatus() == Behavior.Status.STOPPED) {
+-                            behaviorControl.tryStart(level, entity, gameTime);
+-                        }
+-                    }
++        long startTime = level.getGameTime();
++        for (BehaviorControl<? super E> task : this.getPossibleTasks()) {
++            if (task.getStatus() == Behavior.Status.STOPPED) {
++                task.tryStart(level, entity, startTime);
++                if (this.runningTasks != null && task.getStatus() == Behavior.Status.RUNNING) {
++                    this.runningTasks.setVisible(task, true);
+                 }
+             }
+         }
+     }
++    // DivineMC end - lithium: brain
+ 
+     private void tickEachRunningBehavior(ServerLevel level, E entity) {
+         long gameTime = level.getGameTime();
+ 
+         for (BehaviorControl<? super E> behaviorControl : this.getRunningBehaviors()) {
+             behaviorControl.tickOrStop(level, entity, gameTime);
++            // DivineMC start - lithium: brain
++            if (this.runningTasks != null && behaviorControl.getStatus() != Behavior.Status.RUNNING) {
++                this.runningTasks.setVisible(behaviorControl, false);
++            }
++            // DivineMC end - lithium: brain
+         }
+     }
+ 
+diff --git a/net/minecraft/world/entity/ai/behavior/Behavior.java b/net/minecraft/world/entity/ai/behavior/Behavior.java
+index 5b0cadd2544fb2a627822e645ff32fec2e9cfda9..3e6efc1c55af531f59551d257ad8145237cdfafd 100644
+--- a/net/minecraft/world/entity/ai/behavior/Behavior.java
++++ b/net/minecraft/world/entity/ai/behavior/Behavior.java
+@@ -14,6 +14,10 @@ public abstract class Behavior<E extends LivingEntity> implements BehaviorContro
+     private long endTimestamp;
+     private final int minDuration;
+     private final int maxDuration;
++    // DivineMC start - lithium: brain
++    private long cachedMemoryModCount = -1;
++    private boolean cachedHasRequiredMemoryState;
++    // DivineMC end - lithium: brain
+     private final String configKey; // Paper - configurable behavior tick rate and timings
+ 
+     public Behavior(Map<MemoryModuleType<?>, MemoryStatus> entryCondition) {
+@@ -27,7 +31,7 @@ public abstract class Behavior<E extends LivingEntity> implements BehaviorContro
+     public Behavior(Map<MemoryModuleType<?>, MemoryStatus> entryCondition, int minDuration, int maxDuration) {
+         this.minDuration = minDuration;
+         this.maxDuration = maxDuration;
+-        this.entryCondition = entryCondition;
++        this.entryCondition = new it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<>(entryCondition); // DivineMC - lithium: brain - Use fastutil
+         // Paper start - configurable behavior tick rate and timings
+         String key = io.papermc.paper.util.MappingEnvironment.reobf() ? io.papermc.paper.util.ObfHelper.INSTANCE.deobfClassName(this.getClass().getName()) : this.getClass().getName();
+         int lastSeparator = key.lastIndexOf('.');
+@@ -103,17 +107,26 @@ public abstract class Behavior<E extends LivingEntity> implements BehaviorContro
+         return this.getClass().getSimpleName();
+     }
+ 
+-    protected boolean hasRequiredMemories(E owner) {
+-        for (Entry<MemoryModuleType<?>, MemoryStatus> entry : this.entryCondition.entrySet()) {
+-            MemoryModuleType<?> memoryModuleType = entry.getKey();
+-            MemoryStatus memoryStatus = entry.getValue();
+-            if (!owner.getBrain().checkMemory(memoryModuleType, memoryStatus)) {
+-                return false;
++    // DivineMC start - lithium: brain
++    public boolean hasRequiredMemories(E entity) {
++        net.minecraft.world.entity.ai.Brain<?> brain = entity.getBrain();
++        long modCount = brain.getMemoryModCount();
++        if (this.cachedMemoryModCount == modCount) {
++            return this.cachedHasRequiredMemoryState;
++        }
++        this.cachedMemoryModCount = modCount;
++
++        it.unimi.dsi.fastutil.objects.ObjectIterator<it.unimi.dsi.fastutil.objects.Reference2ObjectMap.Entry<net.minecraft.world.entity.ai.memory.MemoryModuleType<?>, net.minecraft.world.entity.ai.memory.MemoryStatus>> fastIterator = ((it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<net.minecraft.world.entity.ai.memory.MemoryModuleType<?>, net.minecraft.world.entity.ai.memory.MemoryStatus>) this.entryCondition).reference2ObjectEntrySet().fastIterator();
++        while (fastIterator.hasNext()) {
++            it.unimi.dsi.fastutil.objects.Reference2ObjectMap.Entry<MemoryModuleType<?>, MemoryStatus> entry = fastIterator.next();
++            if (!brain.checkMemory(entry.getKey(), entry.getValue())) {
++                return this.cachedHasRequiredMemoryState = false;
+             }
+         }
+ 
+-        return true;
++        return this.cachedHasRequiredMemoryState = true;
+     }
++    // DivineMC end - lithium: brain
+ 
+     public static enum Status {
+         STOPPED,

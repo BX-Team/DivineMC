@@ -1,0 +1,214 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: NONPLAYT <nonplay@bxteam.org>
+Date: Fri, 11 Dec 2026 03:18:27 +0300
+Subject: [PATCH] Regionized Chunk Ticking
+
+
+diff --git a/src/main/java/ca/spottedleaf/moonrise/common/list/EntityList.java b/src/main/java/ca/spottedleaf/moonrise/common/list/EntityList.java
+index 7fed43a1e7bcf35c4d7fd3224837a47fedd59860..3bb72315084da393de2084f48d1aec3a6cc268fa 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/common/list/EntityList.java
++++ b/src/main/java/ca/spottedleaf/moonrise/common/list/EntityList.java
+@@ -27,11 +27,11 @@ public final class EntityList implements Iterable<Entity> {
+         return this.count;
+     }
+ 
+-    public boolean contains(final Entity entity) {
++    public synchronized boolean contains(final Entity entity) { // DivineMC - Regionized Chunk Ticking
+         return this.entityToIndex.containsKey(entity.getId());
+     }
+ 
+-    public boolean remove(final Entity entity) {
++    public synchronized boolean remove(final Entity entity) { // DivineMC - Regionized Chunk Ticking
+         final int index = this.entityToIndex.remove(entity.getId());
+         if (index == Integer.MIN_VALUE) {
+             return false;
+@@ -50,7 +50,7 @@ public final class EntityList implements Iterable<Entity> {
+         return true;
+     }
+ 
+-    public boolean add(final Entity entity) {
++    public synchronized boolean add(final Entity entity) { // DivineMC - Regionized Chunk Ticking
+         final int count = this.count;
+         final int currIndex = this.entityToIndex.putIfAbsent(entity.getId(), count);
+ 
+@@ -82,18 +82,18 @@ public final class EntityList implements Iterable<Entity> {
+         return this.entities[index];
+     }
+ 
+-    public Entity[] getRawData() {
++    public synchronized Entity[] getRawData() { // DivineMC - Regionized Chunk Ticking
+         return this.entities;
+     }
+ 
+-    public void clear() {
++    public synchronized void clear() { // DivineMC - Regionized Chunk Ticking
+         this.entityToIndex.clear();
+         Arrays.fill(this.entities, 0, this.count, null);
+         this.count = 0;
+     }
+ 
+     @Override
+-    public Iterator<Entity> iterator() {
++    public synchronized Iterator<Entity> iterator() { // DivineMC - Regionized Chunk Ticking
+         return new Iterator<>() {
+             private Entity lastRet;
+             private int current;
+diff --git a/src/main/java/ca/spottedleaf/moonrise/common/list/ReferenceList.java b/src/main/java/ca/spottedleaf/moonrise/common/list/ReferenceList.java
+index 2e876b918672e8ef3b5197b7e6b1597247fdeaa1..f119177f8476c529696a0694cce79f7835c4ec6e 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/common/list/ReferenceList.java
++++ b/src/main/java/ca/spottedleaf/moonrise/common/list/ReferenceList.java
+@@ -10,8 +10,10 @@ public final class ReferenceList<E> implements Iterable<E> {
+     private static final Object[] EMPTY_LIST = new Object[0];
+ 
+     private final Reference2IntOpenHashMap<E> referenceToIndex;
+-    private E[] references;
+-    private int count;
++    // DivineMC start - Regionized Chunk Ticking - readers stay lock-free
++    private volatile E[] references;
++    private volatile int count;
++    // DivineMC end - Regionized Chunk Ticking - readers stay lock-free
+ 
+     public ReferenceList() {
+         this((E[])EMPTY_LIST);
+@@ -29,7 +31,7 @@ public final class ReferenceList<E> implements Iterable<E> {
+         this.referenceToIndex = referenceToIndex;
+     }
+ 
+-    public ReferenceList<E> copy() {
++    public synchronized ReferenceList<E> copy() { // DivineMC - Regionized Chunk Ticking
+         return new ReferenceList<>(this.references.clone(), this.count, this.referenceToIndex.clone());
+     }
+ 
+@@ -37,11 +39,11 @@ public final class ReferenceList<E> implements Iterable<E> {
+         return this.count;
+     }
+ 
+-    public boolean contains(final E obj) {
++    public synchronized boolean contains(final E obj) { // DivineMC - Regionized Chunk Ticking
+         return this.referenceToIndex.containsKey(obj);
+     }
+ 
+-    public boolean remove(final E obj) {
++    public synchronized boolean remove(final E obj) { // DivineMC - Regionized Chunk Ticking
+         final int index = this.referenceToIndex.removeInt(obj);
+         if (index == Integer.MIN_VALUE) {
+             return false;
+@@ -60,7 +62,7 @@ public final class ReferenceList<E> implements Iterable<E> {
+         return true;
+     }
+ 
+-    public boolean add(final E obj) {
++    public synchronized boolean add(final E obj) { // DivineMC - Regionized Chunk Ticking
+         final int count = this.count;
+         final int currIndex = this.referenceToIndex.putIfAbsent(obj, count);
+ 
+@@ -100,7 +102,7 @@ public final class ReferenceList<E> implements Iterable<E> {
+         return this.references;
+     }
+ 
+-    public void clear() {
++    public synchronized void clear() { // DivineMC - Regionized Chunk Ticking
+         this.referenceToIndex.clear();
+         Arrays.fill(this.references, 0, this.count, null);
+         this.count = 0;
+diff --git a/src/main/java/ca/spottedleaf/moonrise/common/list/ShortList.java b/src/main/java/ca/spottedleaf/moonrise/common/list/ShortList.java
+index c2fe81726ad2cfba2d71f37445d72cc9c4b075f6..26d942a72f396c84d97b7d4ba7a3b4281c9e838c 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/common/list/ShortList.java
++++ b/src/main/java/ca/spottedleaf/moonrise/common/list/ShortList.java
+@@ -13,17 +13,17 @@ public final class ShortList {
+     private static final short[] EMPTY_LIST = new short[0];
+ 
+     private short[] byIndex = EMPTY_LIST;
+-    private short count;
++    private volatile short count; // DivineMC - Regionized Chunk Ticking
+ 
+     public int size() {
+-        return (int)this.count;
++        return this.count; // DivineMC - Regionized Chunk Ticking
+     }
+ 
+-    public short getRaw(final int index) {
++    public synchronized short getRaw(final int index) { // DivineMC - Regionized Chunk Ticking
+         return this.byIndex[index];
+     }
+ 
+-    public void setMinCapacity(final int len) {
++    public synchronized void setMinCapacity(final int len) { // DivineMC - Regionized Chunk Ticking
+         if (len <= 0) {
+             return;
+         }
+@@ -34,8 +34,8 @@ public final class ShortList {
+         this.map.ensureCapacity(len);
+     }
+ 
+-    public boolean add(final short value) {
+-        final int count = (int)this.count;
++    public synchronized boolean add(final short value) { // DivineMC - Regionized Chunk Ticking
++        final int count = this.count; // DivineMC - Regionized Chunk Ticking
+         final short currIndex = this.map.putIfAbsent(value, (short)count);
+ 
+         if (currIndex != Short.MIN_VALUE) {
+@@ -55,7 +55,7 @@ public final class ShortList {
+         return true;
+     }
+ 
+-    public boolean remove(final short value) {
++    public synchronized boolean remove(final short value) { // DivineMC - Regionized Chunk Ticking
+         final short index = this.map.remove(value);
+         if (index == Short.MIN_VALUE) {
+             return false;
+@@ -74,7 +74,7 @@ public final class ShortList {
+         return true;
+     }
+ 
+-    public void clear() {
++    public synchronized void clear() { // DivineMC - Regionized Chunk Ticking
+         this.count = (short)0;
+         this.map.clear();
+     }
+diff --git a/src/main/java/ca/spottedleaf/moonrise/common/misc/Delayed26WayDistancePropagator3D.java b/src/main/java/ca/spottedleaf/moonrise/common/misc/Delayed26WayDistancePropagator3D.java
+index 460e27ab0506c83a28934800ee74ee886d4b025e..be5dca854a6feab23bea5c46a7ef18f6cec3ddb1 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/common/misc/Delayed26WayDistancePropagator3D.java
++++ b/src/main/java/ca/spottedleaf/moonrise/common/misc/Delayed26WayDistancePropagator3D.java
+@@ -38,11 +38,12 @@ public final class Delayed26WayDistancePropagator3D {
+         this.changeCallback = changeCallback;
+     }
+ 
+-    public int getLevel(final long pos) {
++    // DivineMC - Regionized Chunk Ticking - called from region threads
++    public synchronized int getLevel(final long pos) {
+         return this.levels.get(pos);
+     }
+ 
+-    public int getLevel(final int x, final int y, final int z) {
++    public synchronized int getLevel(final int x, final int y, final int z) { // DivineMC - Regionized Chunk Ticking
+         return this.levels.get(CoordinateUtils.getChunkSectionKey(x, y, z));
+     }
+ 
+@@ -50,7 +51,7 @@ public final class Delayed26WayDistancePropagator3D {
+         this.setSource(CoordinateUtils.getChunkSectionKey(x, y, z), level);
+     }
+ 
+-    public void setSource(final long coordinate, final int level) {
++    public synchronized void setSource(final long coordinate, final int level) { // DivineMC - Regionized Chunk Ticking
+         if ((level & 63) != level || level == 0) {
+             throw new IllegalArgumentException("Level must be in (0, 63], not " + level);
+         }
+@@ -70,7 +71,7 @@ public final class Delayed26WayDistancePropagator3D {
+         this.removeSource(CoordinateUtils.getChunkSectionKey(x, y, z));
+     }
+ 
+-    public void removeSource(final long coordinate) {
++    public synchronized void removeSource(final long coordinate) { // DivineMC - Regionized Chunk Ticking
+         if (this.sources.remove(coordinate) != 0) {
+             this.updatedSources.add(coordinate);
+         }
+@@ -116,7 +117,7 @@ public final class Delayed26WayDistancePropagator3D {
+         this.levelRemoveWorkQueueBitset |= (1L << level);
+     }
+ 
+-    public boolean propagateUpdates() {
++    public synchronized boolean propagateUpdates() { // DivineMC - Regionized Chunk Ticking
+         if (this.updatedSources.isEmpty()) {
+             return false;
+         }

@@ -5,7 +5,7 @@ Subject: [PATCH] Configuration
 
 
 diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
-index db4829b55a1cc5b5928afe88633c545dd4cd72aa..76133bca70e871d562816a7551ff91d199feb61c 100644
+index febc62dfe28c2a3c9844b96c4d880a65db363689..0fe4c9453cf9b6a61848271c6c9c8cff9afc5002 100644
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
 @@ -252,6 +252,8 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
@@ -23,8 +23,8 @@ index db4829b55a1cc5b5928afe88633c545dd4cd72aa..76133bca70e871d562816a7551ff91d1
          */// Purpur end - Purpur config files // Purpur end - Migrate Setting to reintroduce end void rings
 +        org.bxteam.divinemc.command.DivineCommands.registerCommands(this); // DivineMC - Configuration
          com.destroystokyo.paper.VersionHistoryManager.INSTANCE.getClass(); // Paper - load version history now
-  
-         // DivineMC start - Pufferfish: SIMD Support
+ 
+         // this.worldData.setGameType(properties.gameMode.get()); // CraftBukkit - moved to world loading
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
 index a78cac2454d05ce4c266e9142badadd8fa60e173..3411190aace37f6ce39675828563d15c4a0695e2 100644
 --- a/net/minecraft/world/level/Level.java
